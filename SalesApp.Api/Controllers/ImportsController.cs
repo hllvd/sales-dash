@@ -409,7 +409,7 @@ namespace SalesApp.Controllers
                     });
                 }
 
-                const int maxAllowedRows = 100_000;
+                const int maxAllowedRows = 1_000_000;
                 var parsedRows = await _fileParser.ParseFileAsync(file);
 
                 if (parsedRows.Count > maxAllowedRows)
