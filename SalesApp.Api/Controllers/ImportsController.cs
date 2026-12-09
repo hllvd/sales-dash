@@ -112,7 +112,6 @@ namespace SalesApp.Controllers
                     { "Matricula", "MatriculaNumber" },
                     { "Categoria", "Category" },
                     { "PlanoVenda", "PlanoVenda" },
-                    { "Email", "UserEmail" },
                     { "Tem Pagamento?", "HasPayment" },
                     { "Tem Pagamento", "HasPayment" },
                     { "TemPagamento", "HasPayment" },

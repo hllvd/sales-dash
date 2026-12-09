@@ -90,11 +90,7 @@ namespace SalesApp.Tests.Services
             {
                 "user email",
                 "useremail",
-                "user_email",
-                "email",
-                "client email",
-                "customer email",
-                "e-mail"
+                "user_email"
             };
 
             foreach (var columnName in testCases)
@@ -108,6 +104,34 @@ namespace SalesApp.Tests.Services
                 result.Should().ContainKey(columnName, $"because '{columnName}' should map to UserEmail");
                 result[columnName].Should().Be("UserEmail");
             }
+        }
+
+        [Fact]
+        public void SuggestMappings_ClientEmailColumns_ShouldNotMapToUserEmail()
+        {
+            // Arrange - client email columns must not auto-map to UserEmail (contract owner)
+            var clientEmailColumns = new[] { "email", "e-mail", "client email", "customer email" };
+
+            foreach (var columnName in clientEmailColumns)
+            {
+                var result = _service.SuggestMappings(new List<string> { columnName }, "Contract");
+                result.Should().NotContainKey(columnName, $"because '{columnName}' is customer email, not UserEmail");
+            }
+        }
+
+        [Fact]
+        public void SuggestMappings_WhenTemplateFieldsProvided_ShouldNotMapFieldsOutsideTemplate()
+        {
+            // Arrange - consultorDashboard does not declare UserEmail in templateFields
+            var sourceColumns = new List<string> { "Nº Contrato", "user_email", "Grupo" };
+            var templateFields = new List<string> { "ContractNumber", "GroupId" };
+
+            // Act
+            var result = _service.SuggestMappings(sourceColumns, "Contract", templateFields);
+
+            // Assert
+            result.Should().NotContainValue("UserEmail");
+            result["Grupo"].Should().Be("GroupId");
         }
 
         [Fact]
@@ -190,7 +214,7 @@ namespace SalesApp.Tests.Services
             var sourceColumns = new List<string>
             {
                 "contract_number",
-                "client email",
+                "user_email",
                 "amount",
                 "group",
                 "status",
@@ -203,7 +227,7 @@ namespace SalesApp.Tests.Services
             // Assert
             result.Should().HaveCount(6);
             result["contract_number"].Should().Be("ContractNumber");
-            result["client email"].Should().Be("UserEmail");
+            result["user_email"].Should().Be("UserEmail");
             result["amount"].Should().Be("TotalAmount");
             result["group"].Should().Be("GroupId");
             result["status"].Should().Be("Status");

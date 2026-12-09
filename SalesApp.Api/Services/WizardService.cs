@@ -953,7 +953,8 @@ namespace SalesApp.Services
                     options.DateFormat,
                     options.SkipMissingContractNumber,
                     options.AllowAutoCreateGroups,
-                    options.AllowAutoCreatePVs
+                    options.AllowAutoCreatePVs,
+                    allowOverwriteExistingUser: true
                 );
                 totalResult.ProcessedRows += result.ProcessedRows;
                 totalResult.FailedRows += result.FailedRows;

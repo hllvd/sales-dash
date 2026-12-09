@@ -8,7 +8,7 @@ namespace SalesApp.Services
             ["Contract"] = new Dictionary<string, string[]>
             {
                 ["ContractNumber"] = new[] { "contract number", "contract_number", "contractnumber", "number", "contract #", "contract#", "contrato" },
-                ["UserEmail"] = new[] { "user email", "useremail", "user_email", "email", "client email", "customer email", "e-mail" },
+                ["UserEmail"] = new[] { "user email", "useremail", "user_email" },
                 ["TotalAmount"] = new[] { "total amount", "totalamount", "total_amount", "amount", "value", "price", "valor", "credito venda", "crédito venda", "total", "total amount" },
                 ["GroupId"] = new[] { "group id", "groupid", "group_id", "group", "team id", "teamid", "grupo" },
                 ["Status"] = new[] { "status", "state", "contract status", "contract_status" },
@@ -72,6 +72,13 @@ namespace SalesApp.Services
                 
                 foreach (var (targetField, patterns) in rules)
                 {
+                    // Skip if templateFields was provided and does not include this target field
+                    if (templateFields != null && templateFields.Any() &&
+                        !templateFields.Any(tf => string.Equals(tf, targetField, StringComparison.OrdinalIgnoreCase)))
+                    {
+                        continue;
+                    }
+
                     // Skip if this target field is already mapped to another source column
                     if (mappings.ContainsValue(targetField))
                     {

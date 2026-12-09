@@ -35,7 +35,8 @@ namespace SalesApp.Services
             bool skipMissingContractNumber = false,
             bool allowAutoCreateGroups = false,
             bool allowAutoCreatePVs = false,
-            Action<MatriculaChangeRecord>? onMatriculaChange = null);
+            Action<MatriculaChangeRecord>? onMatriculaChange = null,
+            bool allowOverwriteExistingUser = false);
 
         Task<ImportResult> ExecuteUserImportAsync(
             string uploadId,

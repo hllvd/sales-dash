@@ -1,3 +1,31 @@
+## Importação de Contratos: Preservação de Atribuição de Contratos Existentes e Correção do Auto-Mapeamento de E-mail
+
+Garante que contratos já existentes no sistema nunca tenham seu usuário atribuído (`UserInternalId`) sobrescrito automaticamente durante importações (Produção por Cota, Planilha do Consultor, Contratos, Importação por Lote e Scrape), evitando que o e-mail de um cliente que também é usuário do sistema ou o dono da matrícula reverta atribuições manuais anteriores.
+
+### Comportamento e Regras
+- **Preservação Estrita de Contratos Existentes**:
+  - Em `BuildContractDashboardFromRowAsync` (`contractDashboard` / `consultorDashboard`) e `BuildContractFromRowAsync` (`Contracts`), contratos já existentes no banco (`existingContract != null`) não têm `UserInternalId` alterado pela importação — nem por `UserEmail` da planilha nem por fallback ao dono da matrícula.
+  - Em contratos novos (`existingContract == null`), a atribuição continua normalmente via `UserEmail` ou dono da matrícula (respeitando `AutoAssignNewContractsToMatriculaOwner` no dashboard).
+- **Exceção Explícita do Wizard de Importação**:
+  - `ExecuteContractImportAsync` aceita o parâmetro opcional `allowOverwriteExistingUser` (padrão `false`). Apenas `WizardService.ImportWizardContractsAsync` passa `allowOverwriteExistingUser: true`, permitindo a reatribuição explícita no fluxo do Wizard.
+- **Proteção na Reconciliação de `PendingContractClaims`**:
+  - Tanto em `ImportExecutionService` quanto em `PendingClaimService`, solicitações pendentes só atribuem `UserInternalId` e `MatriculaId` quando o contrato ainda está sem usuário (`!contract.UserInternalId.HasValue`), nunca sobrescrevendo contratos já atribuídos.
+- **Restrição do Auto-Mapeamento de `UserEmail`**:
+  - Removidos os padrões genéricos `"email"`, `"e-mail"`, `"client email"` e `"customer email"` de `UserEmail` em `AutoMappingService` (mantendo apenas `"user email"`, `"useremail"` e `"user_email"`), evitando que a coluna de e-mail do cliente da planilha seja mapeada como dono do contrato.
+  - Removido `{ "Email", "UserEmail" }` de `DefaultMappings` do template `contractDashboard` em `ImportsController`.
+  - `AutoMappingService.SuggestMappings` agora filtra regras de padrão para só sugerir campos declarados em `templateFields` quando fornecidos (impedindo mapeamento de `UserEmail` em `consultorDashboard`).
+
+### Arquivos Modificados / Criados
+- `SalesApp.Api/Services/AutoMappingService.cs`: Restrição dos padrões de `UserEmail` e filtragem por `templateFields`.
+- `SalesApp.Api/Controllers/ImportsController.cs`: Remoção de `{ "Email", "UserEmail" }` do `DefaultMappings` de `contractDashboard`.
+- `SalesApp.Api/Services/IImportExecutionService.cs` e `SalesApp.Api/Services/ImportExecutionService.cs`: Parâmetro `allowOverwriteExistingUser = false`, preservação de `UserInternalId` em contratos existentes e proteção em `PendingContractClaims`.
+- `SalesApp.Api/Services/WizardService.cs`: Envio explícito de `allowOverwriteExistingUser: true` no Wizard.
+- `SalesApp.Api/Services/PendingClaimService.cs`: Proteção contra sobrescrita de contrato já atribuído.
+- `SalesApp.Tests/AutoMappingServiceTests.cs` e `SalesApp.Tests/Services/ImportPreserveExistingAssignmentTests.cs`: Testes unitários cobrindo auto-mapeamento e preservação de atribuição.
+- `FEATURES.md`: Registro da documentação da correção.
+
+---
+
 ## Importação em Lote (`/#/batch-import`): Detecção de Arquivos Duplicados via Hash no DynamoDB com TTL de 30 Dias
 
 Evita reprocessamentos acidentais e uploads duplicados na importação de contratos em lote (`/#/batch-import`), armazenando o hash SHA-256 dos arquivos concluídos na tabela `salesapp-data-cache` do DynamoDB com expiração automática (TTL de 30 dias), exibindo alerta detalhado na fila e solicitando confirmação explícita do usuário antes de iniciar o lote.

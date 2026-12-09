@@ -65,7 +65,8 @@ namespace SalesApp.Services
             bool skipMissingContractNumber = false,
             bool allowAutoCreateGroups = false,
             bool allowAutoCreatePVs = false,
-            Action<MatriculaChangeRecord>? onMatriculaChange = null)
+            Action<MatriculaChangeRecord>? onMatriculaChange = null,
+            bool allowOverwriteExistingUser = false)
         {
             var result = new ImportResult();
             result.TotalRows = rows.Count;
@@ -153,7 +154,8 @@ namespace SalesApp.Services
                         row, reverseMappings, uploadId, importSessionId, dateFormat, 
                         groupCache, pvCache, result, allowAutoCreateGroups, allowAutoCreatePVs, 
                         existingContract, matriculaCache,
-                        onMatriculaChange: change => result.MatriculaChanges.Add(change));
+                        onMatriculaChange: change => result.MatriculaChanges.Add(change),
+                        allowOverwriteExistingUser: allowOverwriteExistingUser);
 
                     if (contract != null)
                     {
@@ -284,17 +286,17 @@ namespace SalesApp.Services
                             var claimKey = claim.ContractNumber.Trim();
                             if (contractMap.TryGetValue(claimKey, out var contract))
                             {
-                                // Reconciliation: The pending claim MUST be resolved.
-                                // It takes priority over 'Owner fallback' (matricula owner) 
-                                // to ensure the person who actually 'worked' the contract gets it.
-                                contract.UserInternalId = claim.UserInternalId;
-                                contract.MatriculaId = claim.MatriculaId;
-                                
+                                // Never overwrite a contract that already has an assigned user
+                                if (!contract.UserInternalId.HasValue)
+                                {
+                                    contract.UserInternalId = claim.UserInternalId;
+                                    contract.MatriculaId = claim.MatriculaId;
+                                    Console.WriteLine($"[Import] RECONCILED: Contract {claimKey} assigned to user (internalId={claim.UserInternalId}) (was pending claim)");
+                                }
+
                                 claim.IsResolved = true;
                                 claim.ResolvedAt = DateTime.UtcNow;
                                 _context.PendingContractClaims.Update(claim);
-                                
-                                Console.WriteLine($"[Import] RECONCILED: Contract {claimKey} assigned to user (internalId={claim.UserInternalId}) (was pending claim)");
                             }
                         }
                     }
@@ -334,7 +336,8 @@ namespace SalesApp.Services
             bool allowAutoCreatePVs = false,
             Contract? existingContract = null,
             Dictionary<string, int?>? matriculaCache = null,
-            Action<MatriculaChangeRecord>? onMatriculaChange = null)
+            Action<MatriculaChangeRecord>? onMatriculaChange = null,
+            bool allowOverwriteExistingUser = false)
         {
             var cotaValue = GetFieldValue(row, reverseMappings, "Cota");
             if (string.IsNullOrWhiteSpace(cotaValue))
@@ -467,26 +470,29 @@ namespace SalesApp.Services
             // Resolve the specific Matricula from the CSV row
             int? matriculaId = await EnsureMatriculaExistsAsync(matriculaNumber, importSessionId, matriculaCache);
 
-            // If user is not provided by email, try to find the owner of this matricula
-            if (user == null && matriculaId.HasValue)
+            if (existingContract == null || allowOverwriteExistingUser)
             {
-                var ownerRel = await _userMatriculaRepository.GetOwnerByMatriculaIdAsync(matriculaId.Value);
-                if (ownerRel != null)
+                // If user is not provided by email, try to find the owner of this matricula
+                if (user == null && matriculaId.HasValue)
                 {
-                    user = ownerRel.User;
+                    var ownerRel = await _userMatriculaRepository.GetOwnerByMatriculaIdAsync(matriculaId.Value);
+                    if (ownerRel != null)
+                    {
+                        user = ownerRel.User;
+                    }
                 }
-            }
 
-            // If user is resolved but no matricula was provided in row, fallback to user's active/owner matricula
-            if (user != null && !matriculaId.HasValue)
-            {
-                var userMatriculas = await _userMatriculaRepository.GetByUserIdAsync(user.Id);
-                var defaultMatricula = userMatriculas?.FirstOrDefault(um => um.IsActive && um.IsOwner)
-                                       ?? userMatriculas?.FirstOrDefault(um => um.IsActive);
-                if (defaultMatricula != null)
+                // If user is resolved but no matricula was provided in row, fallback to user's active/owner matricula
+                if (user != null && !matriculaId.HasValue)
                 {
-                    matriculaId = defaultMatricula.MatriculaId;
-                    matriculaNumber = defaultMatricula.Matricula?.MatriculaNumber;
+                    var userMatriculas = await _userMatriculaRepository.GetByUserIdAsync(user.Id);
+                    var defaultMatricula = userMatriculas?.FirstOrDefault(um => um.IsActive && um.IsOwner)
+                                           ?? userMatriculas?.FirstOrDefault(um => um.IsActive);
+                    if (defaultMatricula != null)
+                    {
+                        matriculaId = defaultMatricula.MatriculaId;
+                        matriculaNumber = defaultMatricula.Matricula?.MatriculaNumber;
+                    }
                 }
             }
 
@@ -602,14 +608,17 @@ namespace SalesApp.Services
             }
 
             contract.ContractNumber = contractNumber;
-            contract.UserInternalId = user?.InternalId; // Can be null if unassigned
-            if (user == null && !string.IsNullOrWhiteSpace(matriculaNumber))
+            if (existingContract == null || allowOverwriteExistingUser)
             {
-                contract.TempMatricula = matriculaNumber;
-            }
-            else if (user != null)
-            {
-                contract.TempMatricula = null;
+                contract.UserInternalId = user?.InternalId; // Can be null if unassigned
+                if (user == null && !string.IsNullOrWhiteSpace(matriculaNumber))
+                {
+                    contract.TempMatricula = matriculaNumber;
+                }
+                else if (user != null)
+                {
+                    contract.TempMatricula = null;
+                }
             }
             contract.TotalAmount = totalAmount;
             contract.GroupId = groupId;
@@ -1594,14 +1603,17 @@ namespace SalesApp.Services
                             var claimKey = claim.ContractNumber.Trim();
                             if (contractMap.TryGetValue(claimKey, out var contract))
                             {
-                                contract.UserInternalId = claim.UserInternalId;
-                                contract.MatriculaId = claim.MatriculaId;
-                                
+                                // Never overwrite a contract that already has an assigned user
+                                if (!contract.UserInternalId.HasValue)
+                                {
+                                    contract.UserInternalId = claim.UserInternalId;
+                                    contract.MatriculaId = claim.MatriculaId;
+                                    Console.WriteLine($"[Import Dashboard] PRE-RECONCILED: Contract {claimKey} will be assigned to user (internalId={claim.UserInternalId})");
+                                }
+
                                 claim.IsResolved = true;
                                 claim.ResolvedAt = DateTime.UtcNow;
                                 _context.PendingContractClaims.Update(claim);
-                                
-                                Console.WriteLine($"[Import Dashboard] PRE-RECONCILED: Contract {claimKey} will be assigned to user (internalId={claim.UserInternalId})");
                             }
                         }
                     }
@@ -2012,41 +2024,44 @@ namespace SalesApp.Services
                 planoVendaMetadataId = planoVendaMetadata.Id;
             }
             
-            // Resolve User if email is provided (Wizard support)
+            // Resolve User only for NEW contracts (existing contracts must never have their assignment changed by import)
             int? userInternalId = null;
             Guid? resolvedUserGuid = null;
-            var userEmail = GetFieldValue(row, reverseMappings, "UserEmail");
-            if (!string.IsNullOrWhiteSpace(userEmail))
+            if (existingContract == null)
             {
-                var user = await _userRepository.GetByEmailAsync(userEmail);
-                if (user != null && user.IsActive)
+                var userEmail = GetFieldValue(row, reverseMappings, "UserEmail");
+                if (!string.IsNullOrWhiteSpace(userEmail))
                 {
-                    userInternalId = user.InternalId;
-                    resolvedUserGuid = user.Id;
-                }
-            }
-
-            // If user is not provided by email, try to find the owner of this matricula for NEW contracts
-            if (!userInternalId.HasValue && matriculaId.HasValue && existingContract == null)
-            {
-                UserMatricula? ownerRel = null;
-                if (matriculaOwnerCache != null && matriculaOwnerCache.TryGetValue(matriculaId.Value, out var cachedOwner))
-                {
-                    ownerRel = cachedOwner;
-                }
-                else
-                {
-                    ownerRel = await _userMatriculaRepository.GetOwnerByMatriculaIdAsync(matriculaId.Value);
-                    if (matriculaOwnerCache != null)
+                    var user = await _userRepository.GetByEmailAsync(userEmail);
+                    if (user != null && user.IsActive)
                     {
-                        matriculaOwnerCache[matriculaId.Value] = ownerRel;
+                        userInternalId = user.InternalId;
+                        resolvedUserGuid = user.Id;
                     }
                 }
 
-                if (ownerRel?.User != null && ownerRel.User.AutoAssignNewContractsToMatriculaOwner)
+                // If user is not provided by email, try to find the owner of this matricula for NEW contracts
+                if (!userInternalId.HasValue && matriculaId.HasValue)
                 {
-                    userInternalId = ownerRel.User.InternalId;
-                    resolvedUserGuid = ownerRel.User.Id;
+                    UserMatricula? ownerRel = null;
+                    if (matriculaOwnerCache != null && matriculaOwnerCache.TryGetValue(matriculaId.Value, out var cachedOwner))
+                    {
+                        ownerRel = cachedOwner;
+                    }
+                    else
+                    {
+                        ownerRel = await _userMatriculaRepository.GetOwnerByMatriculaIdAsync(matriculaId.Value);
+                        if (matriculaOwnerCache != null)
+                        {
+                            matriculaOwnerCache[matriculaId.Value] = ownerRel;
+                        }
+                    }
+
+                    if (ownerRel?.User != null && ownerRel.User.AutoAssignNewContractsToMatriculaOwner)
+                    {
+                        userInternalId = ownerRel.User.InternalId;
+                        resolvedUserGuid = ownerRel.User.Id;
+                    }
                 }
             }
             
@@ -2057,10 +2072,9 @@ namespace SalesApp.Services
             {
                 var isRestoringDeleted = !existingContract.IsActive;
 
-                // Update status and reactivate
+                // Update status and reactivate (never overwrite UserInternalId on existing contracts)
                 contract.ContractStatusId = await _statusService.GetStatusIdByNameAsync(status);
                 contract.RawStatus = status == ContractStatus.NaoDefinido.ToApiString() ? statusStr : null;
-                if (userInternalId.HasValue) contract.UserInternalId = userInternalId;
                 
                 if (isRestoringDeleted || updateTotalAmountOnExisting)
                 {
