@@ -697,3 +697,21 @@ Each entry records a fix attempt — past entries must be consulted before retry
 
 
 
+
+## [2026-12-09] e2e — Attempt 1
+**Failure:** 3 E2E specs failed: `admin_assign_contract_matricula.spec.ts`, `inactive_user_contracts_visibility.spec.ts`, and `matricula_health_monitoring.spec.ts`.
+**Root cause:** `create_contract` feature flag defaults to `false` for non-SuperAdmin users (hiding `Criar` for Admin A in the first two specs), and `contracts.csv` dates for matricula `9999` (06/2025) are older than the 14-month rolling cutoff relative to 2026-12-09.
+**Fix applied:** Enabled `create_contract` via SuperAdmin API in `beforeAll` of `admin_assign_contract_matricula.spec.ts` and `inactive_user_contracts_visibility.spec.ts`; updated `matricula_health_monitoring.spec.ts` to assert `toHaveCount(0)` when `expectedCount === '0'`; added `feature_flags.spec.ts` in `tear-4-feature-flags`.
+**Result:** ⏳ Pending verification
+
+## [2026-12-09] e2e — Attempt 2
+**Failure:** `feature_flags.spec.ts` failed on user registration in `beforeAll`.
+**Root cause:** `testAdmin.name` contained numeric `RUN_ID` digits, which `ValidUserNameAttribute` rejects.
+**Fix applied:** Changed `testAdmin.name` in `feature_flags.spec.ts` to use `RUN_LETTERS` (alphabetic only).
+**Result:** ⏳ Pending verification
+
+## [2026-12-09] e2e — Attempt 3
+**Failure:** `feature_flags.spec.ts` failed with `Element is outside of the viewport` when clicking Mantine `Switch` input.
+**Root cause:** Mantine `Switch` visually hides the `<input>` element; Playwright requires clicking the visible `.mantine-Switch-track` element.
+**Fix applied:** Updated `feature_flags.spec.ts` to click `.mantine-Switch-track` inside each flag's table row while asserting `toBeChecked()` on the accessible switch input.
+**Result:** ✅ Green (E2E: 204/204 PASSED)

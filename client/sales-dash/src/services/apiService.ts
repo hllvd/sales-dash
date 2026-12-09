@@ -2181,6 +2181,85 @@ export const apiService = {
     if (!response.ok) throw new Error(await extractErrorMessage(response, "Failed to fetch survey history"))
     return response.json()
   },
+
+  async getEffectiveFeatureFlags(): Promise<ApiResponse<Record<string, boolean>>> {
+    const response = await authenticatedFetch(`${API_BASE_URL}/feature-flags`, {
+      method: "GET",
+      headers: getAuthHeaders(),
+    })
+    if (!response.ok) throw new Error(await extractErrorMessage(response, "Falha ao carregar feature flags"))
+    return response.json()
+  },
+
+  async getAdminFeatureFlags(): Promise<ApiResponse<FeatureFlagDto[]>> {
+    const response = await authenticatedFetch(`${API_BASE_URL}/feature-flags/admin`, {
+      method: "GET",
+      headers: getAuthHeaders(),
+    })
+    if (!response.ok) throw new Error(await extractErrorMessage(response, "Falha ao listar feature flags"))
+    return response.json()
+  },
+
+  async createFeatureFlag(dto: CreateFeatureFlagDto): Promise<ApiResponse<FeatureFlagDto>> {
+    const response = await authenticatedFetch(`${API_BASE_URL}/feature-flags/admin`, {
+      method: "POST",
+      headers: getAuthHeaders(),
+      body: JSON.stringify(dto),
+    })
+    if (!response.ok) throw new Error(await extractErrorMessage(response, "Falha ao criar feature flag"))
+    return response.json()
+  },
+
+  async updateFeatureFlag(id: number, dto: UpdateFeatureFlagDto): Promise<ApiResponse<FeatureFlagDto>> {
+    const response = await authenticatedFetch(`${API_BASE_URL}/feature-flags/admin/${id}`, {
+      method: "PUT",
+      headers: getAuthHeaders(),
+      body: JSON.stringify(dto),
+    })
+    if (!response.ok) throw new Error(await extractErrorMessage(response, "Falha ao atualizar feature flag"))
+    return response.json()
+  },
+
+  async toggleFeatureFlag(id: number): Promise<ApiResponse<FeatureFlagDto>> {
+    const response = await authenticatedFetch(`${API_BASE_URL}/feature-flags/admin/${id}/toggle`, {
+      method: "PATCH",
+      headers: getAuthHeaders(),
+    })
+    if (!response.ok) throw new Error(await extractErrorMessage(response, "Falha ao alternar feature flag"))
+    return response.json()
+  },
+
+  async deleteFeatureFlag(id: number): Promise<ApiResponse<unknown>> {
+    const response = await authenticatedFetch(`${API_BASE_URL}/feature-flags/admin/${id}`, {
+      method: "DELETE",
+      headers: getAuthHeaders(),
+    })
+    if (!response.ok) throw new Error(await extractErrorMessage(response, "Falha ao remover feature flag"))
+    return response.json()
+  },
+}
+
+export interface FeatureFlagDto {
+  id: number
+  key: string
+  name: string
+  description?: string | null
+  isEnabled: boolean
+  createdAt: string
+  updatedAt: string
+}
+
+export interface CreateFeatureFlagDto {
+  key: string
+  name: string
+  description?: string | null
+  isEnabled: boolean
+}
+
+export interface UpdateFeatureFlagDto {
+  name: string
+  description?: string | null
+  isEnabled: boolean
 }
 
 export interface UserHierarchyNode {

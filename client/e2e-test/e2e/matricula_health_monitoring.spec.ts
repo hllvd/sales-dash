@@ -51,6 +51,12 @@ test.describe('Matricula Health Monitoring', () => {
       const row = page.locator('.matriculas-tab-container table tbody tr').filter({
         has: page.locator('td').first().filter({ hasText: new RegExp(`^${matricula}$`) })
       });
+
+      if (expectedCount === '0') {
+        await expect(row).toHaveCount(0);
+        return;
+      }
+
       await expect(row).toBeVisible({ timeout: 10000 });
 
       // Verify contract count

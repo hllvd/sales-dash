@@ -77,6 +77,25 @@ test.describe('Inactive User Contracts Visibility & Scope', () => {
     expect(meRes.ok()).toBeTruthy();
     superadminId = (await meRes.json()).data.id;
 
+    // Ensure create_contract feature flag is enabled for Admin A UI test
+    const flagsRes = await request.get('/api/feature-flags/admin', {
+      headers: { Authorization: `Bearer ${superadminToken}` },
+    });
+    if (flagsRes.ok()) {
+      const flagsBody = await flagsRes.json();
+      const existing = (flagsBody.data || []).find((f: any) => f.key === 'create_contract');
+      if (!existing) {
+        await request.post('/api/feature-flags/admin', {
+          headers: { Authorization: `Bearer ${superadminToken}` },
+          data: { key: 'create_contract', name: 'Criar Contrato', isEnabled: true },
+        });
+      } else if (!existing.isEnabled) {
+        await request.patch(`/api/feature-flags/admin/${existing.id}/toggle`, {
+          headers: { Authorization: `Bearer ${superadminToken}` },
+        });
+      }
+    }
+
     // 2. Register Admin A & Subordinate B
     const regAdminA = await request.post('/api/users/register', {
       headers: { Authorization: `Bearer ${superadminToken}` },

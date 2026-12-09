@@ -40,6 +40,7 @@ import SqsQueuePanel from './components/AdminTools/SqsQueuePanel';
 import TeamInconsistenciesTool from './components/AdminTools/TeamInconsistenciesTool';
 import DeletedContractsTool from './components/AdminTools/DeletedContractsTool';
 import ContractComparisonTool from './components/AdminTools/ContractComparisonTool';
+import FeatureFlagsTool from './components/AdminTools/FeatureFlagsTool';
 import RequestsPage from './components/RequestsPage';
 import DocumentPage from './components/Document/DocumentPage';
 import DocumentIndex from './components/Document/DocumentIndex';
@@ -51,6 +52,8 @@ import { surveyPollingService } from './services/surveyPollingService';
 import { ContractsProvider } from './contexts/ContractsContext';
 import { UsersProvider } from './contexts/UsersContext';
 import { CurrentUserProvider } from './contexts/CurrentUserContext';
+import { FeatureFlagsProvider, useFeatureFlags } from './contexts/FeatureFlagsContext';
+import { FEATURE_FLAGS } from './constants/featureFlags';
 import { BuildInfoProvider } from './contexts/BuildInfoContext';
 import { ReferenceDataProvider } from './contexts/ReferenceDataContext';
 import '@mantine/core/styles.css';
@@ -58,6 +61,22 @@ import '@mantine/notifications/styles.css';
 import '@mantine/charts/styles.css';
 import ErrorBoundary from './components/ErrorBoundary';
 import './App.css';
+
+const FeatureRouteGuard: React.FC<{ flagKey: string; children: React.ReactElement }> = ({ flagKey, children }) => {
+  const { isFeatureEnabled, loading } = useFeatureFlags();
+
+  useEffect(() => {
+    if (!loading && !isFeatureEnabled(flagKey)) {
+      window.location.hash = '#/home';
+    }
+  }, [flagKey, isFeatureEnabled, loading]);
+
+  if (loading || !isFeatureEnabled(flagKey)) {
+    return null;
+  }
+
+  return children;
+};
 
 function App() {
   const isAuthenticated = localStorage.getItem('token');
@@ -182,7 +201,11 @@ function App() {
       case '#/import-history':
         return <ImportHistoryPage />;
       case '#/import-wizard':
-        return <ImportWizardPage />;
+        return (
+          <FeatureRouteGuard flagKey={FEATURE_FLAGS.IMPORT_WIZARD}>
+            <ImportWizardPage />
+          </FeatureRouteGuard>
+        );
       case '#/batch-import':
         return <BatchImportPage />;
       case '#/access-control':
@@ -216,6 +239,8 @@ function App() {
         return <DeletedContractsTool />;
       case '#/admin-tools/compare-contracts':
         return <ContractComparisonTool />;
+      case '#/admin-tools/feature-flags':
+        return <FeatureFlagsTool />;
       case '#/requests':
         return <RequestsPage />;
       case '#/surveys':
@@ -235,20 +260,22 @@ function App() {
   return (
     <BuildInfoProvider>
       <CurrentUserProvider>
-        <UsersProvider>
-          <ContractsProvider>
-            <ReferenceDataProvider>
-              <MantineProvider>
-                <Notifications />
-                <SurveyModal />
-                <StickyHelpButton />
-                <ErrorBoundary>
-                  {renderPage()}
-                </ErrorBoundary>
-              </MantineProvider>
-            </ReferenceDataProvider>
-          </ContractsProvider>
-        </UsersProvider>
+        <FeatureFlagsProvider>
+          <UsersProvider>
+            <ContractsProvider>
+              <ReferenceDataProvider>
+                <MantineProvider>
+                  <Notifications />
+                  <SurveyModal />
+                  <StickyHelpButton />
+                  <ErrorBoundary>
+                    {renderPage()}
+                  </ErrorBoundary>
+                </MantineProvider>
+              </ReferenceDataProvider>
+            </ContractsProvider>
+          </UsersProvider>
+        </FeatureFlagsProvider>
       </CurrentUserProvider>
     </BuildInfoProvider>
   );

@@ -2,6 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { AppShell, NavLink, Text, Group, Button, Tooltip, Burger, Badge } from '@mantine/core';
 import { useDisclosure, useMediaQuery } from '@mantine/hooks';
 import { useBuildInfo } from '../contexts/BuildInfoContext';
+import { useFeatureFlags } from '../contexts/FeatureFlagsContext';
+import { FEATURE_FLAGS } from '../constants/featureFlags';
 import { UserRole } from '../types/UserRole';
 import { apiService, helpdeskApiService } from '../services/apiService';
 import { getGroups, countActiveGroupsWithoutSegment } from '../services/contractService';
@@ -54,6 +56,7 @@ const Menu: React.FC<MenuProps> = ({ children }) => {
   const [opened, { toggle, close }] = useDisclosure();
   const isMobile = useMediaQuery('(max-width: 62em)', false);
   const { buildInfo } = useBuildInfo();
+  const { isFeatureEnabled } = useFeatureFlags();
   const [usersMenuOpened, setUsersMenuOpened] = useState(
     window.location.hash === '#/users' || window.location.hash === '#/users/tree'
   );
@@ -606,7 +609,7 @@ const Menu: React.FC<MenuProps> = ({ children }) => {
               opened={importacaoMenuOpened}
               onChange={setImportacaoMenuOpened}
             >
-              {hasPermission('imports:execute') && (
+              {hasPermission('imports:execute') && isFeatureEnabled(FEATURE_FLAGS.IMPORT_WIZARD) && (
                 <NavLink
                   href="#/import-wizard"
                   label="Assistente de Importação"
@@ -727,8 +730,15 @@ const Menu: React.FC<MenuProps> = ({ children }) => {
               leftSection={<IconTools size={20} />}
               childrenOffset={28}
               styles={navLinkStyles('')}
-              defaultOpened={currentPath === '#/tester' || currentPath === '#/batch' || currentPath === '#/contract-reconciliation' || currentPath === '#/retention-filter' || currentPath === '#/admin-tools/migrate-contracts' || currentPath === '#/admin-tools/sqs-queue' || currentPath === '#/admin-tools/team-inconsistencies' || currentPath === '#/admin-tools/deleted-contracts' || currentPath === '#/admin-tools/compare-contracts'}
+              defaultOpened={currentPath === '#/tester' || currentPath === '#/batch' || currentPath === '#/contract-reconciliation' || currentPath === '#/retention-filter' || currentPath === '#/admin-tools/migrate-contracts' || currentPath === '#/admin-tools/sqs-queue' || currentPath === '#/admin-tools/team-inconsistencies' || currentPath === '#/admin-tools/deleted-contracts' || currentPath === '#/admin-tools/compare-contracts' || currentPath === '#/admin-tools/feature-flags'}
             >
+              <NavLink
+                href="#/admin-tools/feature-flags"
+                label="Feature Flags"
+                active={isActive('#/admin-tools/feature-flags')}
+                styles={navLinkStyles('#/admin-tools/feature-flags')}
+                onClick={() => { if (opened) close(); }}
+              />
               <NavLink
                 href="#/admin-tools/compare-contracts"
                 label="Conferência de Contratos"

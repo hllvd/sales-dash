@@ -15,6 +15,8 @@ import ExportProgressIndicator from '../shared/ExportProgressIndicator';
 import { apiService, Team } from '../services/apiService';
 import { useContractsContext } from '../contexts/ContractsContext';
 import { useReferenceData } from '../contexts/ReferenceDataContext';
+import { useFeatureFlags } from '../contexts/FeatureFlagsContext';
+import { FEATURE_FLAGS } from '../constants/featureFlags';
 import { toast } from '../utils/toast';
 import { normalizeName } from '../utils/normalization';
 import {
@@ -77,6 +79,8 @@ const ContractsPage: React.FC = () => {
   // Get context for caching
   const { setContracts: setCachedContracts, setUsers: setCachedUsers, setGroups: setCachedGroups } = useContractsContext();
   const { fetchTeams, fetchContractFilterUsers } = useReferenceData();
+  const { isFeatureEnabled } = useFeatureFlags();
+  const canCreateContract = isFeatureEnabled(FEATURE_FLAGS.CREATE_CONTRACT);
   
   const [contracts, setContracts] = useState<Contract[]>([]);
   const [users, setUsers] = useState<User[]>([]);
@@ -466,9 +470,11 @@ const ContractsPage: React.FC = () => {
               <Button onClick={() => setShowImportModal(true)} leftSection={<IconUpload size={16} />}>
                 Importar
               </Button>
-              <Button onClick={handleCreateClick} leftSection={<IconPlus size={16} />}>
-                Criar
-              </Button>
+              {canCreateContract && (
+                <Button onClick={handleCreateClick} leftSection={<IconPlus size={16} />}>
+                  Criar
+                </Button>
+              )}
             </div>
           </div>
 
@@ -709,9 +715,11 @@ const ContractsPage: React.FC = () => {
       ) : contracts.length === 0 ? (
         <div className="contracts-empty">
           <p>Nenhum contrato encontrado.</p>
-          <button className="create-contract-btn" onClick={handleCreateClick}>
-            Criar Primeiro Contrato
-          </button>
+          {canCreateContract && (
+            <button className="create-contract-btn" onClick={handleCreateClick}>
+              Criar Primeiro Contrato
+            </button>
+          )}
         </div>
       ) : (
         <>

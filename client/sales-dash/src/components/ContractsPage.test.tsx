@@ -63,6 +63,17 @@ jest.mock('../contexts/ReferenceDataContext', () => ({
     fetchPVs: mockFetchPVs,
   }),
 }));
+
+let mockCreateContractEnabled = true;
+jest.mock('../contexts/FeatureFlagsContext', () => ({
+  useFeatureFlags: () => ({
+    isFeatureEnabled: (key: string) => (key === 'create_contract' ? mockCreateContractEnabled : true),
+    loading: false,
+    isSuperAdmin: false,
+    flags: {},
+    refreshFeatureFlags: jest.fn(),
+  }),
+}));
 // Mock ContractForm component
 jest.mock('./ContractForm', () => {
   return function MockContractForm({ onClose, onSuccess }: any) {
@@ -139,6 +150,7 @@ describe('ContractsPage', () => {
   beforeEach(() => {
     localStorage.clear();
     jest.clearAllMocks();
+    mockCreateContractEnabled = true;
     mockFetchTeams.mockResolvedValue([]);
     mockFetchContractFilterUsers.mockResolvedValue(mockUsers);
     mockFetchPVs.mockResolvedValue([]);
@@ -485,6 +497,27 @@ describe('ContractsPage', () => {
       await waitFor(() => {
         expect(screen.getByText(/Failed to load contracts/i)).toBeInTheDocument();
       }, { timeout: 3000 });
+    });
+  });
+
+  describe('Feature Flags', () => {
+    it('hides Criar and Criar Primeiro Contrato buttons when create_contract flag is disabled', async () => {
+      mockCreateContractEnabled = false;
+      (contractService.getContracts as jest.Mock).mockResolvedValue({
+        contracts: [],
+        totalCount: 0,
+        page: 1,
+        pageSize: 20,
+      });
+
+      render(<ContractsPage />);
+
+      await waitFor(() => {
+        expect(screen.getByText(/Nenhum contrato encontrado/i)).toBeInTheDocument();
+      });
+
+      expect(screen.queryByRole('button', { name: /^Criar$/i })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /Criar Primeiro Contrato/i })).not.toBeInTheDocument();
     });
   });
 });

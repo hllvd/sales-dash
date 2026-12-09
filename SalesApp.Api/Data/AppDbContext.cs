@@ -46,6 +46,7 @@ namespace SalesApp.Data
         public DbSet<Survey> Surveys { get; set; }
         public DbSet<SurveyAssignment> SurveyAssignments { get; set; }
         public DbSet<SurveyResponse> SurveyResponses { get; set; }
+        public DbSet<FeatureFlag> FeatureFlags { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -644,6 +645,18 @@ namespace SalesApp.Data
                     .OnDelete(DeleteBehavior.Restrict);
 
                 entity.HasIndex(e => e.SurveyAssignmentId).IsUnique();
+            });
+
+            // FeatureFlag entity configuration
+            modelBuilder.Entity<FeatureFlag>(entity =>
+            {
+                entity.HasKey(e => e.Id);
+                entity.Property(e => e.Id).ValueGeneratedOnAdd();
+                entity.HasIndex(e => e.Key).IsUnique();
+                entity.Property(e => e.Key).IsRequired().HasMaxLength(100);
+                entity.Property(e => e.Name).IsRequired().HasMaxLength(150);
+                entity.Property(e => e.Description).HasMaxLength(500);
+                entity.Property(e => e.IsEnabled).HasDefaultValue(false);
             });
         }
         

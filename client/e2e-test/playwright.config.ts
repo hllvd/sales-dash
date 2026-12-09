@@ -130,6 +130,14 @@ export default defineConfig({
       ],
       use: { ...devices['Desktop Chrome'] },
       dependencies: ['tear-2a-import', 'tear-2b-roles']
+    },
+    {
+      name: 'tear-4-feature-flags',
+      testMatch: [
+        'feature_flags.spec.ts'
+      ],
+      use: { ...devices['Desktop Chrome'] },
+      dependencies: ['tear-3a-hierarchy', 'tear-3b-admin']
     }
   ],
 });

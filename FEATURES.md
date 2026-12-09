@@ -4302,3 +4302,35 @@ Superadmins precisavam de acesso direto à página `/#/groups` pelo menu lateral
 - `client/sales-dash/src/components/GroupsPage.tsx`, `GroupsPage.test.tsx` — Botão e fluxo de exportação XLSX.
 - `SalesApp.Api/Utils/GroupTableHelper.cs`, `SalesApp.Tests/GroupTableHelperTests.cs` — Filtragem, ordenação natural e geração de XLSX.
 - `SalesApp.Api/Controllers/GroupsController.cs`, `SalesApp.IntegrationTests/Groups/GroupsControllerIntegrationTests.cs` — Endpoint `GET /api/groups/export-xlsx` e testes de integração.
+
+---
+
+## [2026-12-09] — Feature Flags Globais e Painel Admin (`/#/admin-tools/feature-flags`)
+
+### Contexto & Motivação
+Permitir o controle dinâmico de funcionalidades em produção via interface administrativa em **Ferramentas Admin → Feature Flags**, iniciando em nível global (com contrato preparado para overrides por usuário no futuro), sem necessidade de seed no banco de dados.
+
+### Comportamento e Regras
+- **Sem Seed / Padrão `false`**:
+  - A tabela `FeatureFlags` inicia vazia. Qualquer flag não cadastrada no banco retorna `false` por padrão para usuários comuns.
+  - O SuperAdmin cria, edita, alterna (`Switch`) e remove flags dinamicamente pela tela `/#/admin-tools/feature-flags`, que também oferece botões rápidos para cadastrar as chaves conhecidas pelo sistema.
+- **Bypass de SuperAdmin**:
+  - Usuários SuperAdmin (`superadmin@salesapp.com`, `superadmin@test.com` ou role `superadmin`) sempre visualizam todas as funcionalidades liberadas (`isFeatureEnabled(key)` retorna `true`), independentemente do estado cadastrado da flag.
+- **Bloqueio Somente no Frontend**:
+  - `import_wizard`: oculta o item **Assistente de Importação** (`#/import-wizard`) no menu lateral (`Menu.tsx`) e redireciona para `#/home` via `FeatureRouteGuard` em `App.tsx` caso a rota seja acessada diretamente.
+  - `create_contract`: oculta os botões **Criar** e **Criar Primeiro Contrato** em `#/contracts` (`ContractsPage.tsx`), mantendo a edição e listagem de contratos funcionando normalmente.
+
+### Arquitetura & Arquivos Modificados / Criados
+- **Backend (`SalesApp.Api`)**:
+  - `Models/FeatureFlag.cs`, `DTOs/FeatureFlagDTOs.cs` — Entidade `FeatureFlag` e DTOs de validação (`Key` única com regex `^[a-z0-9][a-z0-9_-]*$`).
+  - `Data/AppDbContext.cs` e `Migrations/20261209170500_AddFeatureFlagsTable.cs` — Tabela `FeatureFlags` com índice único em `Key`.
+  - `Controllers/FeatureFlagsController.cs` — Endpoints `GET /api/feature-flags` (`[Authorize]`, retorna mapa `{ [key]: bool }`) e CRUD admin em `/api/feature-flags/admin` (restrito a SuperAdmin).
+- **Frontend (`client/sales-dash`)**:
+  - `src/constants/featureFlags.ts` — Chaves `FEATURE_FLAGS.IMPORT_WIZARD` (`import_wizard`) e `FEATURE_FLAGS.CREATE_CONTRACT` (`create_contract`) e metadados `KNOWN_FEATURE_FLAGS`.
+  - `src/services/apiService.ts` — Métodos de consulta e gerenciamento admin de feature flags.
+  - `src/contexts/FeatureFlagsContext.tsx` — `FeatureFlagsProvider` e hook `useFeatureFlags` com bypass de SuperAdmin.
+  - `src/components/AdminTools/FeatureFlagsTool.tsx` — Tela de gerenciamento dinâmico de flags.
+  - `src/components/Menu.tsx`, `src/App.tsx`, `src/components/ContractsPage.tsx` — Integração de menu, guarda de rota e botões condicionais.
+- **Testes**:
+  - `SalesApp.Tests/FeatureFlagsControllerTests.cs` — Testes unitários do controller (leitura sem seed, CRUD, chave duplicada, `Forbid` para não-SuperAdmin).
+  - `client/sales-dash/src/contexts/FeatureFlagsContext.test.tsx` e `client/sales-dash/src/components/ContractsPage.test.tsx` — Testes unitários do contexto e ocultação dos botões em Contratos.
