@@ -400,5 +400,62 @@ namespace SalesApp.Tests.Services
             // Assert
             existingContract.UserInternalId.Should().Be(99);
         }
+
+        [Fact]
+        public async Task ExecuteContractDashboardImportAsync_WithPendingClaim_WhenNewContractHasMatriculaOwner_ShouldAssignClaimUser()
+        {
+            // Arrange
+            var matricula = new Matricula
+            {
+                Id = 5,
+                MatriculaNumber = "8338",
+                Status = "active",
+                UserMatriculas = new List<UserMatricula>
+                {
+                    new()
+                    {
+                        UserInternalId = 20,
+                        IsOwner = true,
+                        IsActive = true
+                    }
+                }
+            };
+
+            _context.PendingContractClaims.Add(new PendingContractClaim
+            {
+                ContractNumber = "1100944283",
+                UserInternalId = 99,
+                MatriculaId = 5,
+                IsResolved = false
+            });
+            await _context.SaveChangesAsync();
+
+            _mockContractRepository.Setup(r => r.GetByContractNumbersAsync(It.IsAny<List<string>>()))
+                .ReturnsAsync(new List<Contract>());
+            _mockMatriculaRepository.Setup(r => r.GetByMatriculaNumberAsync("8338"))
+                .ReturnsAsync(matricula);
+
+            var rows = new List<Dictionary<string, string>>
+            {
+                new()
+                {
+                    { "Contrato", "1100944283" },
+                    { "Matricula", "8338" },
+                    { "Crédito Venda", "250000" },
+                    { "Dt Venda", "2026-10-07" },
+                    { "Situação Cobrança", "Ativa" },
+                    { "Grupo", "12209" },
+                    { "Consorciado", "Cliente Novo" },
+                    { "NumCota", "1988" }
+                }
+            };
+
+            // Act
+            var result = await _service.ExecuteContractDashboardImportAsync("upload-7", 7, rows, _dashboardMappings);
+
+            // Assert
+            result.CreatedContracts.Should().ContainSingle(c => c.ContractNumber == "1100944283");
+            result.CreatedContracts.Single(c => c.ContractNumber == "1100944283").UserInternalId.Should().Be(99);
+        }
     }
 }

@@ -250,63 +250,7 @@ namespace SalesApp.Services
             }
 
             // ✅ Phase 3: Auto-assign pending claims
-            var allImportedContracts = contractsToAdd.Concat(existingContracts).ToList();
-            if (allImportedContracts.Any())
-            {
-                try
-                {
-                    var importedNumbers = allImportedContracts
-                        .Select(c => c.ContractNumber)
-                        .Where(n => !string.IsNullOrEmpty(n))
-                        .Select(n => n.Trim())
-                        .Distinct(StringComparer.OrdinalIgnoreCase)
-                        .ToList();
-                    
-                    var matchedClaims = await _context.PendingContractClaims
-                        .Where(c => !c.IsResolved && importedNumbers.Contains(c.ContractNumber))
-                        .ToListAsync();
-
-                    if (matchedClaims.Any())
-                    {
-                        Console.WriteLine($"[Import] Found {matchedClaims.Count} pending claims to resolve.");
-                        
-                        // Use a dictionary to map contract numbers to objects, handling any theoretical duplicates gracefully
-                        var contractMap = new Dictionary<string, Contract>(StringComparer.OrdinalIgnoreCase);
-                        foreach (var c in allImportedContracts)
-                        {
-                            if (!string.IsNullOrEmpty(c.ContractNumber))
-                            {
-                                var normalizedKey = c.ContractNumber.Trim();
-                                contractMap[normalizedKey] = c;
-                            }
-                        }
-
-                        foreach (var claim in matchedClaims)
-                        {
-                            var claimKey = claim.ContractNumber.Trim();
-                            if (contractMap.TryGetValue(claimKey, out var contract))
-                            {
-                                // Never overwrite a contract that already has an assigned user
-                                if (!contract.UserInternalId.HasValue)
-                                {
-                                    contract.UserInternalId = claim.UserInternalId;
-                                    contract.MatriculaId = claim.MatriculaId;
-                                    Console.WriteLine($"[Import] RECONCILED: Contract {claimKey} assigned to user (internalId={claim.UserInternalId}) (was pending claim)");
-                                }
-
-                                claim.IsResolved = true;
-                                claim.ResolvedAt = DateTime.UtcNow;
-                                _context.PendingContractClaims.Update(claim);
-                            }
-                        }
-                    }
-                }
-                catch (Exception ex)
-                {
-                    Console.WriteLine($"[Import] Error resolving pending claims: {ex.Message}");
-                    result.Warnings.Add($"Aviso: Não foi possível reconciliar contratos solicitados: {ex.Message}");
-                }
-            }
+            await ReconcilePendingClaimsAsync(contractsToAdd, existingContracts, result, "[Import]");
 
             // 4. Save updates to existing contracts
             try
@@ -1568,62 +1512,7 @@ namespace SalesApp.Services
             }
 
             // 3. Phase 3: Auto-assign pending claims before any database saves
-            var allContractsForReconciliation = contractsToAdd.Concat(existingContracts).ToList();
-            if (allContractsForReconciliation.Any())
-            {
-                try
-                {
-                    var importedNumbers = allContractsForReconciliation
-                        .Select(c => c.ContractNumber)
-                        .Where(n => !string.IsNullOrEmpty(n))
-                        .Select(n => n.Trim())
-                        .Distinct(StringComparer.OrdinalIgnoreCase)
-                        .ToList();
-                    
-                    var matchedClaims = await _context.PendingContractClaims
-                        .Where(c => !c.IsResolved && importedNumbers.Contains(c.ContractNumber))
-                        .ToListAsync();
-
-                    if (matchedClaims.Any())
-                    {
-                        Console.WriteLine($"[Import Dashboard] Found {matchedClaims.Count} pending claims to reconcile BEFORE save.");
-                        
-                        var contractMap = new Dictionary<string, Contract>(StringComparer.OrdinalIgnoreCase);
-                        foreach (var c in allContractsForReconciliation)
-                        {
-                            if (!string.IsNullOrEmpty(c.ContractNumber))
-                            {
-                                var normalizedKey = c.ContractNumber.Trim();
-                                contractMap[normalizedKey] = c;
-                            }
-                        }
-
-                        foreach (var claim in matchedClaims)
-                        {
-                            var claimKey = claim.ContractNumber.Trim();
-                            if (contractMap.TryGetValue(claimKey, out var contract))
-                            {
-                                // Never overwrite a contract that already has an assigned user
-                                if (!contract.UserInternalId.HasValue)
-                                {
-                                    contract.UserInternalId = claim.UserInternalId;
-                                    contract.MatriculaId = claim.MatriculaId;
-                                    Console.WriteLine($"[Import Dashboard] PRE-RECONCILED: Contract {claimKey} will be assigned to user (internalId={claim.UserInternalId})");
-                                }
-
-                                claim.IsResolved = true;
-                                claim.ResolvedAt = DateTime.UtcNow;
-                                _context.PendingContractClaims.Update(claim);
-                            }
-                        }
-                    }
-                }
-                catch (Exception ex)
-                {
-                    Console.WriteLine($"[Import Dashboard] Pending claims reconciliation warning: {ex.Message}");
-                    result.Warnings.Add($"Failed to reconcile some pending claims: {ex.Message}");
-                }
-            }
+            await ReconcilePendingClaimsAsync(contractsToAdd, existingContracts, result, "[Import Dashboard]");
 
             // 4. Batch insert new contracts (now with reconciled UserIds)
             if (contractsToAdd.Any())
@@ -2561,6 +2450,87 @@ namespace SalesApp.Services
                 await transaction.RollbackAsync();
                 Console.WriteLine($"[ImportExecutionService] Undo failed for session {importSessionId}: {ex.Message}");
                 return false;
+            }
+        }
+
+        /// <summary>
+        /// Reconciles unresolved pending contract claims against imported contracts.
+        /// Newly imported contracts always honor an active claim over matricula-owner auto-assignment,
+        /// while existing contracts only accept a claim if they do not already have an assigned user.
+        /// </summary>
+        private async Task ReconcilePendingClaimsAsync(
+            List<Contract> contractsToAdd,
+            List<Contract> existingContracts,
+            ImportResult result,
+            string logPrefix)
+        {
+            var allContracts = contractsToAdd.Concat(existingContracts).ToList();
+            if (!allContracts.Any())
+            {
+                return;
+            }
+
+            try
+            {
+                var importedNumbers = allContracts
+                    .Select(c => c.ContractNumber)
+                    .Where(n => !string.IsNullOrEmpty(n))
+                    .Select(n => n.Trim())
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .ToList();
+
+                var matchedClaims = await _context.PendingContractClaims
+                    .Where(c => !c.IsResolved && importedNumbers.Contains(c.ContractNumber))
+                    .ToListAsync();
+
+                if (!matchedClaims.Any())
+                {
+                    return;
+                }
+
+                Console.WriteLine($"{logPrefix} Found {matchedClaims.Count} pending claims to reconcile.");
+
+                var newContractNumbers = new HashSet<string>(
+                    contractsToAdd
+                        .Where(c => !string.IsNullOrEmpty(c.ContractNumber))
+                        .Select(c => c.ContractNumber.Trim()),
+                    StringComparer.OrdinalIgnoreCase);
+
+                var contractMap = new Dictionary<string, Contract>(StringComparer.OrdinalIgnoreCase);
+                foreach (var c in allContracts)
+                {
+                    if (!string.IsNullOrEmpty(c.ContractNumber))
+                    {
+                        contractMap[c.ContractNumber.Trim()] = c;
+                    }
+                }
+
+                foreach (var claim in matchedClaims)
+                {
+                    var claimKey = claim.ContractNumber.Trim();
+                    if (!contractMap.TryGetValue(claimKey, out var contract))
+                    {
+                        continue;
+                    }
+
+                    // Preserve existing DB assignments, but allow claims to take precedence
+                    // over automatic matricula-owner fallback on newly imported contracts.
+                    if (newContractNumbers.Contains(claimKey) || !contract.UserInternalId.HasValue)
+                    {
+                        contract.UserInternalId = claim.UserInternalId;
+                        contract.MatriculaId = claim.MatriculaId;
+                        Console.WriteLine($"{logPrefix} RECONCILED: Contract {claimKey} assigned to user (internalId={claim.UserInternalId}) (was pending claim)");
+                    }
+
+                    claim.IsResolved = true;
+                    claim.ResolvedAt = DateTime.UtcNow;
+                    _context.PendingContractClaims.Update(claim);
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"{logPrefix} Error resolving pending claims: {ex.Message}");
+                result.Warnings.Add($"Aviso: Não foi possível reconciliar contratos solicitados: {ex.Message}");
             }
         }
     }

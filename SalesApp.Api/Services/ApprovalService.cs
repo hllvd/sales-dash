@@ -330,6 +330,12 @@ namespace SalesApp.Services
 
             if (ApprovalRequestAction.IsApprove(dto.Action))
             {
+                var useTransaction = _context.Database.ProviderName != "Microsoft.EntityFrameworkCore.InMemory"
+                                     && _context.Database.CurrentTransaction == null;
+                await using var transaction = useTransaction
+                    ? await _context.Database.BeginTransactionAsync()
+                    : null;
+
                 request.Status = ApprovalRequestStatus.Approved;
                 request.ApproverId = approverId;
                 request.ApproverComment = dto.Comment;
@@ -339,6 +345,14 @@ namespace SalesApp.Services
                 await ExecuteActionAsync(request);
 
                 // TODO: notify requester via email/in-app notification
+                await _context.SaveChangesAsync();
+
+                if (transaction != null)
+                {
+                    await transaction.CommitAsync();
+                }
+
+                return request;
             }
             else if (ApprovalRequestAction.IsReject(dto.Action))
             {
@@ -522,14 +536,36 @@ namespace SalesApp.Services
 
                 if (isOwner)
                 {
-                    var existingOwners = await _context.UserMatriculas
-                        .Where(um => um.MatriculaId == matricula.Id && um.IsOwner && um.UserInternalId != requester.InternalId)
-                        .ToListAsync();
-
-                    foreach (var owner in existingOwners)
+                    if (_context.Database.ProviderName == "Microsoft.EntityFrameworkCore.InMemory")
                     {
-                        owner.IsOwner = false;
-                        owner.UpdatedAt = DateTime.UtcNow;
+                        var existingOwners = await _context.UserMatriculas
+                            .Where(um => um.MatriculaId == matricula.Id && um.IsOwner && um.UserInternalId != requester.InternalId)
+                            .ToListAsync();
+
+                        foreach (var owner in existingOwners)
+                        {
+                            owner.IsOwner = false;
+                            owner.UpdatedAt = DateTime.UtcNow;
+                        }
+                    }
+                    else
+                    {
+                        // Clear competing owners directly in SQL before updating/inserting the new owner
+                        // so EF Core cannot batch IsOwner=1 before IsOwner=0 and violate IX_UserMatriculas_MatriculaId.
+                        await _context.UserMatriculas
+                            .Where(um => um.MatriculaId == matricula.Id && um.IsOwner && um.UserInternalId != requester.InternalId)
+                            .ExecuteUpdateAsync(s => s
+                                .SetProperty(um => um.IsOwner, false)
+                                .SetProperty(um => um.UpdatedAt, DateTime.UtcNow));
+
+                        foreach (var entry in _context.ChangeTracker.Entries<UserMatricula>()
+                            .Where(e => e.Entity.MatriculaId == matricula.Id
+                                     && e.Entity.IsOwner
+                                     && e.Entity.UserInternalId != requester.InternalId)
+                            .ToList())
+                        {
+                            entry.State = EntityState.Detached;
+                        }
                     }
                 }
 
