@@ -102,6 +102,7 @@ namespace SalesApp
             services.AddScoped<IRetentionFilterService, RetentionFilterService>();
             services.AddScoped<ISurveyRepository, SurveyRepository>();
             services.AddScoped<ISurveyService, SurveyService>();
+            services.AddScoped<ILateChecklistService, LateChecklistService>();
 
             // Monitoring & Notifications
             services.AddScoped<IMonitoringRepository, MonitoringRepository>();
