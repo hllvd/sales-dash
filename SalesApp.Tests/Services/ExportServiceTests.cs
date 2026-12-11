@@ -71,7 +71,9 @@ namespace SalesApp.Tests.Services
                 It.IsAny<List<Guid>?>(),
                 It.IsAny<List<string>?>(),
                 It.IsAny<bool>(),
-                It.IsAny<bool?>()))
+                It.IsAny<bool?>(),
+                It.IsAny<List<int>?>(),
+                It.IsAny<string?>()))
                 .ReturnsAsync(contracts);
 
             var filters = new ContractExportRequest();
@@ -130,7 +132,9 @@ namespace SalesApp.Tests.Services
                 It.IsAny<List<Guid>?>(),
                 It.IsAny<List<string>?>(),
                 It.IsAny<bool>(),
-                It.IsAny<bool?>()))
+                It.IsAny<bool?>(),
+                It.IsAny<List<int>?>(),
+                It.IsAny<string?>()))
                 .ReturnsAsync(new List<Contract>());
 
             var filters = new ContractExportRequest();
@@ -162,6 +166,107 @@ namespace SalesApp.Tests.Services
             package.Workbook.Worksheets.Count.Should().Be(1);
             package.Workbook.Worksheets[0].Dimension.End.Row.Should().Be(1); // Only header
             package.Workbook.Worksheets[0].Cells[1, 1].Value.Should().Be("Nº Contrato");
+        }
+
+        [Fact]
+        public async Task StartExport_ShouldForwardStatusesSegmentsCustomerNameAndIsSuperAdmin_AndEnableAutoFilterAndPreserveOrder()
+        {
+            // Arrange
+            var contracts = new List<Contract>
+            {
+                new Contract
+                {
+                    Id = 20,
+                    ContractNumber = "C-SECOND",
+                    TotalAmount = 5000m,
+                    ContractStatus = new ContractStatusEntity { Name = "Active" },
+                    Group = new Group { Name = "G1", Segment = (int)Segment.Lar },
+                    CustomerName = "Maria Silva",
+                    SaleStartDate = new DateTime(2026, 5, 10),
+                    CreatedAt = new DateTime(2026, 5, 10)
+                },
+                new Contract
+                {
+                    Id = 10,
+                    ContractNumber = "C-FIRST",
+                    TotalAmount = 3000m,
+                    ContractStatus = new ContractStatusEntity { Name = "Defaulted" },
+                    Group = new Group { Name = "G2", Segment = (int)Segment.Motores },
+                    CustomerName = "Maria Souza",
+                    SaleStartDate = new DateTime(2026, 5, 9),
+                    CreatedAt = new DateTime(2026, 5, 9)
+                }
+            };
+
+            List<string>? capturedStatuses = null;
+            bool capturedIsSuperAdmin = false;
+            List<int>? capturedSegments = null;
+            string? capturedCustomerName = null;
+
+            _mockContractRepository.Setup(x => x.GetAllAsync(
+                It.IsAny<Guid?>(),
+                It.IsAny<int?>(),
+                It.IsAny<DateTime?>(),
+                It.IsAny<DateTime?>(),
+                It.IsAny<string?>(),
+                It.IsAny<bool?>(),
+                It.IsAny<List<string>?>(),
+                It.IsAny<string?>(),
+                It.IsAny<UserScopeContext?>(),
+                It.IsAny<List<int>?>(),
+                It.IsAny<List<Guid>?>(),
+                It.IsAny<List<string>?>(),
+                It.IsAny<bool>(),
+                It.IsAny<bool?>(),
+                It.IsAny<List<int>?>(),
+                It.IsAny<string?>()))
+                .Callback((Guid? u, int? g, DateTime? sd, DateTime? ed, string? cn, bool? su, List<string>? m, string? ue, UserScopeContext? sc, List<int>? t, List<Guid>? us, List<string>? st, bool isa, bool? ap, List<int>? seg, string? cust) =>
+                {
+                    capturedStatuses = st;
+                    capturedIsSuperAdmin = isa;
+                    capturedSegments = seg;
+                    capturedCustomerName = cust;
+                })
+                .ReturnsAsync(contracts);
+
+            var filters = new ContractExportRequest
+            {
+                Statuses = new List<string> { "Active", "Defaulted" },
+                Segments = new List<int> { 1, 2 },
+                CustomerName = "Maria"
+            };
+            var scope = new UserScopeContext { IsGlobal = true };
+            var userId = Guid.NewGuid().ToString();
+
+            // Act
+            var jobId = _service.StartExport(filters, scope, userId, isSuperAdmin: true);
+
+            ExportJobResponse? status = null;
+            int attempts = 0;
+            do
+            {
+                await Task.Delay(50);
+                status = _service.GetJobStatus(jobId);
+                attempts++;
+            } while (status != null && status.Status != "completed" && attempts < 100);
+
+            // Assert
+            status.Should().NotBeNull();
+            status!.Status.Should().Be("completed");
+            capturedStatuses.Should().BeEquivalentTo(new[] { "Active", "Defaulted" });
+            capturedIsSuperAdmin.Should().BeTrue();
+            capturedSegments.Should().BeEquivalentTo(new[] { 1, 2 });
+            capturedCustomerName.Should().Be("Maria");
+
+            var bytes = _service.GetJobBytes(jobId, userId);
+            bytes.Should().NotBeNull();
+
+            using var stream = new MemoryStream(bytes!);
+            using var package = new ExcelPackage(stream);
+            var ws = package.Workbook.Worksheets[0];
+            ws.AutoFilter.Address.Should().NotBeNull();
+            ws.Cells[2, 1].Value.Should().Be("C-SECOND");
+            ws.Cells[3, 1].Value.Should().Be("C-FIRST");
         }
     }
 }

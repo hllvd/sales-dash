@@ -207,7 +207,7 @@ namespace SalesApp.Repositories
             if (scope == null || scope.IsGlobal ||
                 (scope.AdminOwnedMatriculas.Count == 0 && scope.AdminLinkedMatriculas.Count == 0))
             {
-                return query.OrderByDescending(c => c.SaleStartDate);
+                return query.OrderByDescending(c => c.SaleStartDate).ThenByDescending(c => c.Id);
             }
 
             var owned = scope.AdminOwnedMatriculas;
@@ -221,7 +221,8 @@ namespace SalesApp.Repositories
                     ((c.TempMatricula != null && linked.Contains(c.TempMatricula)) ||
                      (c.Matricula != null && linked.Contains(c.Matricula.MatriculaNumber))) ? 1 : 2
                 )
-                .ThenByDescending(c => c.SaleStartDate);
+                .ThenByDescending(c => c.SaleStartDate)
+                .ThenByDescending(c => c.Id);
         }
 
         public Task<List<Contract>> GetAllAsync(Guid? userId = null, int? groupId = null, DateTime? startDate = null, DateTime? endDate = null, string? contractNumber = null, bool? showUnassigned = null, List<string>? matriculaNumbers = null, string? userEmail = null, UserScopeContext? scope = null, List<int>? teamIds = null, List<Guid>? userIds = null, List<string>? statuses = null, bool isSuperAdmin = false, bool? awaitingPayment = null)

@@ -14,5 +14,8 @@ namespace SalesApp.DTOs
         public List<int>? TeamIds { get; set; }
         public List<Guid>? UserIds { get; set; }
         public bool? AwaitingPayment { get; set; }
+        public List<string>? Statuses { get; set; }
+        public List<int>? Segments { get; set; }
+        public string? CustomerName { get; set; }
     }
 }

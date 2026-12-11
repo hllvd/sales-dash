@@ -70,8 +70,9 @@ namespace SalesApp.Controllers
         public async Task<ActionResult<ApiResponse<ExportJobResponse>>> StartExport([FromBody] ContractExportRequest request)
         {
             var scope = await _userScopeService.GetContractScopeAsync(User);
+            var isSuperAdmin = IsSuperAdminOrGlobalScope(scope);
             var requestingUserId = GetCurrentUserId().ToString();
-            var jobId = _exportService.StartExport(request, scope, requestingUserId);
+            var jobId = _exportService.StartExport(request, scope, requestingUserId, isSuperAdmin);
             var status = _exportService.GetJobStatus(jobId)!;
             return Ok(new ApiResponse<ExportJobResponse> { Success = true, Data = status, Message = "Export started" });
         }
@@ -108,6 +109,12 @@ namespace SalesApp.Controllers
 
 
         
+        private bool IsSuperAdminOrGlobalScope(UserScopeContext scope) =>
+            User.IsInRole("SuperAdmin") ||
+            User.IsInRole("superadmin") ||
+            User.HasClaim("perm", "system:superadmin") ||
+            scope.IsGlobal;
+
         [HttpGet]
         [HasPermission("contracts:read")]
         public async Task<IActionResult> GetContracts(
@@ -130,7 +137,7 @@ namespace SalesApp.Controllers
             [FromQuery] string? customerName = null)
         {
             var scope = await _userScopeService.GetContractScopeAsync(User);
-            var isSuperAdmin = User.IsInRole("SuperAdmin") || User.IsInRole("superadmin") || User.HasClaim("perm", "system:superadmin") || scope.IsGlobal;
+            var isSuperAdmin = IsSuperAdminOrGlobalScope(scope);
 
             bool effectiveTreatUnpaid = false;
             if (treatUnpaidAsAwaiting.HasValue)

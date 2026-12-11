@@ -1239,6 +1239,9 @@ export const apiService = {
     teamIds?: number[];
     userIds?: string[];
     awaitingPayment?: boolean;
+    statuses?: string[];
+    segments?: number[];
+    customerName?: string;
   }): Promise<{ jobId: string; status: string; totalRows: number; processedRows: number }> {
     const response = await authenticatedFetch(`${API_BASE_URL}/contracts/export`, {
       method: 'POST',

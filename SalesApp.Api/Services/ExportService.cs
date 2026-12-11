@@ -25,7 +25,8 @@ namespace SalesApp.Services
             DateTime CreatedAt,
             ContractExportRequest? Filters = null,
             UserScopeContext? Scope = null,
-            string? FilterId = null
+            string? FilterId = null,
+            bool IsSuperAdmin = false
         )
         {
             public string Status { get; set; } = "pending";
@@ -43,12 +44,12 @@ namespace SalesApp.Services
             ExcelPackage.License.SetNonCommercialOrganization("SalesApp");
         }
 
-        public string StartExport(ContractExportRequest filters, UserScopeContext scope, string requestingUserId)
+        public string StartExport(ContractExportRequest filters, UserScopeContext scope, string requestingUserId, bool isSuperAdmin = false)
         {
             PurgeExpiredJobs();
 
             var jobId = Guid.NewGuid().ToString("N");
-            var job = new ExportJob(jobId, requestingUserId, DateTime.UtcNow, Filters: filters, Scope: scope);
+            var job = new ExportJob(jobId, requestingUserId, DateTime.UtcNow, Filters: filters, Scope: scope, IsSuperAdmin: isSuperAdmin);
             _jobs[jobId] = job;
 
             // Fire-and-forget background task
@@ -195,36 +196,23 @@ namespace SalesApp.Services
 
                 var matriculas = job.Filters.Matriculas ?? (!string.IsNullOrEmpty(job.Filters.Matricula) ? new List<string> { job.Filters.Matricula } : null);
 
-                var contracts = job.Filters.AwaitingPayment.HasValue
-                    ? await contractRepo.GetAllAsync(
-                        job.Filters.UserId,
-                        job.Filters.GroupId,
-                        job.Filters.StartDate,
-                        job.Filters.EndDate,
-                        job.Filters.ContractNumber,
-                        job.Filters.ShowUnassigned,
-                        matriculas,
-                        job.Filters.UserEmail,
-                        job.Scope,
-                        job.Filters.TeamIds,
-                        job.Filters.UserIds,
-                        statuses: null,
-                        isSuperAdmin: false,
-                        awaitingPayment: job.Filters.AwaitingPayment)
-                    : await contractRepo.GetAllAsync(
-                        job.Filters.UserId,
-                        job.Filters.GroupId,
-                        job.Filters.StartDate,
-                        job.Filters.EndDate,
-                        job.Filters.ContractNumber,
-                        job.Filters.ShowUnassigned,
-                        matriculas,
-                        job.Filters.UserEmail,
-                        job.Scope,
-                        job.Filters.TeamIds,
-                        job.Filters.UserIds,
-                        null,
-                        false);
+                var contracts = await contractRepo.GetAllAsync(
+                    job.Filters.UserId,
+                    job.Filters.GroupId,
+                    job.Filters.StartDate,
+                    job.Filters.EndDate,
+                    job.Filters.ContractNumber,
+                    job.Filters.ShowUnassigned,
+                    matriculas,
+                    job.Filters.UserEmail,
+                    job.Scope,
+                    job.Filters.TeamIds,
+                    job.Filters.UserIds,
+                    job.Filters.Statuses,
+                    job.IsSuperAdmin,
+                    job.Filters.AwaitingPayment,
+                    job.Filters.Segments,
+                    job.Filters.CustomerName);
 
                 job.TotalRows = contracts.Count;
 
@@ -283,10 +271,12 @@ namespace SalesApp.Services
                     AddHeaders(ws, headers);
                 }
 
-                // Auto-fit columns in each sheet
+                // Enable AutoFilter and auto-fit columns in each sheet
                 foreach (var sheet in package.Workbook.Worksheets)
                 {
-                    sheet.Cells[sheet.Dimension?.Address ?? "A1"].AutoFitColumns();
+                    var rangeAddress = sheet.Dimension?.Address ?? "A1";
+                    sheet.Cells[rangeAddress].AutoFilter = true;
+                    sheet.Cells[rangeAddress].AutoFitColumns();
                 }
 
                 job.FileBytes = package.GetAsByteArray();

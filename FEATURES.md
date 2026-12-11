@@ -1,3 +1,29 @@
+## Exportação de Contratos (`/#/contracts`): Paridade Completa de Filtros, Ordenação Determinística e AutoFilter no XLSX
+
+Garante que a exportação em planilha `.xlsx` na tela `#/contracts` aplique rigorosamente todos os filtros ativos na listagem (incluindo Status do Contrato, Segmento e Cliente), retorne os mesmos contratos na mesma ordem determinística exibida na tabela e habilite AutoFilter nativo do Excel em cada aba gerada.
+
+### Comportamento e Regras
+- **Paridade Total de Filtros**:
+  - `ContractExportRequest` e `POST /api/contracts/export` passam a aceitar e encaminhar `statuses`, `segments` e `customerName`, além dos filtros já existentes (`startDate`, `endDate`, `contractNumber`, `showUnassigned`, `matriculas`, `teamIds`, `userIds`, `awaitingPayment`).
+  - `ContractsController.StartExport` propaga `isSuperAdmin` para `IExportService.StartExport` utilizando a mesma regra de `GetContracts`, permitindo que SuperAdmins exportem contratos com status `Desistente` quando selecionado no filtro.
+  - No frontend (`ContractsPage.tsx`), o botão **Exportar XLSX** envia os valores atuais de todos os filtros (sem defasagem do debounce de 500ms) e bloqueia a exportação com mensagem de erro quando `Data Fim < Data Início`.
+- **Ordem Determinística Idêntica à Listagem**:
+  - `ContractRepository.ApplyOrphanPriority` adiciona `.ThenByDescending(c => c.Id)` como critério de desempate após a prioridade de contratos órfãos e `SaleStartDate` decrescente, garantindo que listagem (`GetPagedAsync`) e exportação (`GetAllAsync`) sigam exatamente a mesma sequência.
+- **AutoFilter Nativo no XLSX**:
+  - `ExportService.ProcessExportAsync` habilita `AutoFilter = true` no intervalo utilizado de cada aba (`Contratos 1`, `Contratos 2`, etc.).
+
+### Arquivos Modificados / Criados
+- `SalesApp.Api/DTOs/ContractExportRequest.cs`: Adição de `Statuses`, `Segments` e `CustomerName`.
+- `SalesApp.Api/Controllers/ContractsController.cs`: Helper compartilhado `IsSuperAdminOrGlobalScope` e repasse de `isSuperAdmin` em `StartExport`.
+- `SalesApp.Api/Services/IExportService.cs` e `SalesApp.Api/Services/ExportService.cs`: Repasse de `statuses`, `segments`, `customerName` e `isSuperAdmin` para `IContractRepository.GetAllAsync`, além de habilitação de `AutoFilter` nas abas do `.xlsx`.
+- `SalesApp.Api/Repositories/ContractRepository.cs`: Critério de desempate determinístico `.ThenByDescending(c => c.Id)` em `ApplyOrphanPriority`.
+- `client/sales-dash/src/services/apiService.ts`: Suporte a `statuses`, `segments` e `customerName` em `startContractExport`.
+- `client/sales-dash/src/components/ContractsPage.tsx`: Envio de todos os filtros atuais na exportação e validação de intervalo de datas.
+- `SalesApp.Tests/Services/ExportServiceTests.cs`, `SalesApp.IntegrationTests/Contracts/ContractExportIntegrationTests.cs` e `client/sales-dash/src/components/ContractsPage.test.tsx`: Testes unitários, de integração e de frontend cobrindo paridade de filtros, ordenação, `Desistente` e `AutoFilter`.
+- `FEATURES.md`: Registro da documentação da funcionalidade.
+
+---
+
 ## Importação de Contratos: Preservação de Atribuição de Contratos Existentes e Correção do Auto-Mapeamento de E-mail
 
 Garante que contratos já existentes no sistema nunca tenham seu usuário atribuído (`UserInternalId`) sobrescrito automaticamente durante importações (Produção por Cota, Planilha do Consultor, Contratos, Importação por Lote e Scrape), evitando que o e-mail de um cliente que também é usuário do sistema ou o dono da matrícula reverta atribuições manuais anteriores.

@@ -9,7 +9,7 @@ namespace SalesApp.Services
         /// Queues an async XLSX export job for the given filters and scope.
         /// Returns the jobId immediately; processing happens in background.
         /// </summary>
-        string StartExport(ContractExportRequest filters, UserScopeContext scope, string requestingUserId);
+        string StartExport(ContractExportRequest filters, UserScopeContext scope, string requestingUserId, bool isSuperAdmin = false);
 
         /// <summary>
         /// Returns current status of the export job.

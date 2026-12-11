@@ -520,4 +520,75 @@ describe('ContractsPage', () => {
       expect(screen.queryByRole('button', { name: /Criar Primeiro Contrato/i })).not.toBeInTheDocument();
     });
   });
+
+  describe('Export XLSX', () => {
+    it('should pass all active filters including statuses, segments, and customerName when exporting', async () => {
+      (apiService.startContractExport as jest.Mock).mockResolvedValue({
+        jobId: 'job-123',
+        status: 'pending',
+        totalRows: 0,
+        processedRows: 0,
+      });
+
+      render(<ContractsPage />);
+
+      await waitFor(() => {
+        expect(screen.getByText('C001')).toBeInTheDocument();
+      }, { timeout: 3000 });
+
+      // Set customer name filter
+      const customerInput = screen.getByPlaceholderText('Buscar por cliente...');
+      fireEvent.change(customerInput, { target: { value: '  Maria Santos  ' } });
+
+      // Set contract number filter
+      const contractNumberInput = screen.getByPlaceholderText('Buscar por número...');
+      fireEvent.change(contractNumberInput, { target: { value: '  C001  ' } });
+
+      // Set status filter via Mantine MultiSelect
+      const statusInput = screen.getByPlaceholderText('Filtrar por status...');
+      fireEvent.click(statusInput);
+      const activeOption = await screen.findByRole('option', { name: 'Ativo', hidden: true });
+      fireEvent.click(activeOption);
+
+      // Set segment filter via Mantine MultiSelect
+      const segmentInput = screen.getByPlaceholderText('Todos');
+      fireEvent.click(segmentInput);
+      const larOption = await screen.findByRole('option', { name: 'Lar', hidden: true });
+      fireEvent.click(larOption);
+
+      // Click export immediately (before debounce)
+      const exportButton = screen.getByRole('button', { name: /Exportar XLSX/i });
+      fireEvent.click(exportButton);
+
+      await waitFor(() => {
+        expect(apiService.startContractExport).toHaveBeenCalledWith(
+          expect.objectContaining({
+            contractNumber: 'C001',
+            customerName: 'Maria Santos',
+            statuses: ['Active'],
+            segments: [1],
+          })
+        );
+      });
+    });
+
+    it('should block export when endDate is before startDate', async () => {
+      render(<ContractsPage />);
+
+      await waitFor(() => {
+        expect(screen.getByText('C001')).toBeInTheDocument();
+      }, { timeout: 3000 });
+
+      const startDateInput = screen.getByLabelText('Data Início');
+      const endDateInput = screen.getByLabelText('Data Fim');
+
+      fireEvent.change(startDateInput, { target: { value: '2026-05-10' } });
+      fireEvent.change(endDateInput, { target: { value: '2026-05-01' } });
+
+      const exportButton = screen.getByRole('button', { name: /Exportar XLSX/i });
+      fireEvent.click(exportButton);
+
+      expect(apiService.startContractExport).not.toHaveBeenCalled();
+    });
+  });
 });

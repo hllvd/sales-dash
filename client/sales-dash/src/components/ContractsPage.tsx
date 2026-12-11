@@ -445,16 +445,23 @@ const ContractsPage: React.FC = () => {
             <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
               <ExportButton
                 onExport={async () => {
+                  if (filterStartDate && filterEndDate && filterEndDate < filterStartDate) {
+                    toast.error('Data fim deve ser maior ou igual à data início');
+                    return;
+                  }
                   setIsExporting(true);
                   try {
                     const job = await apiService.startContractExport({
-                      startDate: debouncedStartDate || undefined,
-                      endDate: debouncedEndDate || undefined,
-                      contractNumber: debouncedContractNumber || undefined,
-                      showUnassigned: debouncedShowUnassigned === 'unassigned' ? true : debouncedShowUnassigned === 'assigned' ? false : undefined,
-                      matriculas: debouncedMatriculas.length > 0 ? debouncedMatriculas : undefined,
-                      teamIds: debouncedTeamIds.length > 0 ? debouncedTeamIds.map(id => parseInt(id)) : undefined,
-                      userIds: debouncedUserIds.length > 0 ? debouncedUserIds : undefined,
+                      startDate: filterStartDate || undefined,
+                      endDate: filterEndDate || undefined,
+                      contractNumber: filterContractNumber.trim() || undefined,
+                      showUnassigned: filterShowUnassigned === 'unassigned' ? true : filterShowUnassigned === 'assigned' ? false : undefined,
+                      matriculas: filterMatriculas.length > 0 ? filterMatriculas : undefined,
+                      teamIds: filterTeamIds.length > 0 ? filterTeamIds.map(id => parseInt(id, 10)) : undefined,
+                      userIds: filterUserIds.length > 0 ? filterUserIds : undefined,
+                      statuses: filterStatuses.length > 0 ? filterStatuses : undefined,
+                      segments: filterSegments.length > 0 ? filterSegments.map(s => parseInt(s, 10)) : undefined,
+                      customerName: filterCustomerName.trim() || undefined,
                     });
                     setExportJobId(job.jobId);
                   } catch (e: any) {
