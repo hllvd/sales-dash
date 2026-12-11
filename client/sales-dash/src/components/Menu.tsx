@@ -371,6 +371,20 @@ const Menu: React.FC<MenuProps> = ({ children }) => {
             onClick={() => { if (opened) close(); }}
           />
 
+          {isFeatureEnabled(FEATURE_FLAGS.LATE_CHECKLIST) && (
+            <NavLink
+              href="#/late-checklist"
+              label="Checklist de Atrasados"
+              leftSection={<IconClipboardList size={20} />}
+              active={isActive('#/late-checklist')}
+              variant="filled"
+              color="red"
+              styles={navLinkStyles('#/late-checklist')}
+              data-testid="nav-late-checklist"
+              onClick={() => { if (opened) close(); }}
+            />
+          )}
+
           {hasPermission('requests:read') && (
             <NavLink
               href="#/requests"
