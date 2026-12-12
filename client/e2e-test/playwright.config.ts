@@ -138,6 +138,14 @@ export default defineConfig({
       ],
       use: { ...devices['Desktop Chrome'] },
       dependencies: ['tear-3a-hierarchy', 'tear-3b-admin']
+    },
+    {
+      name: 'tear-4-late-checklist',
+      testMatch: [
+        'late_checklist.spec.ts'
+      ],
+      use: { ...devices['Desktop Chrome'] },
+      dependencies: ['tear-4-feature-flags']
     }
   ],
 });

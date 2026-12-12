@@ -722,16 +722,45 @@ namespace SalesApp.Data
         /// </summary>
         private async Task TrackContractStatusChangesAsync(CancellationToken cancellationToken)
         {
-            var changes = ChangeTracker.Entries<Contract>()
+            var candidates = ChangeTracker.Entries<Contract>()
                 .Where(e => e.State == EntityState.Added
-                    || (e.State == EntityState.Modified
-                        && e.Property(c => c.ContractStatusId).IsModified
-                        && !Equals(e.Property(c => c.ContractStatusId).OriginalValue, e.Property(c => c.ContractStatusId).CurrentValue)))
-                .Select(e => (
-                    Entry: e,
-                    From: e.State == EntityState.Added ? (int?)null : e.Property(c => c.ContractStatusId).OriginalValue,
-                    To: e.Entity.ContractStatusId))
+                    || (e.State == EntityState.Modified && e.Property(c => c.ContractStatusId).IsModified))
                 .ToList();
+
+            if (candidates.Count == 0)
+                return;
+
+            var modifiedIds = candidates
+                .Where(e => e.State == EntityState.Modified)
+                .Select(e => e.Entity.Id)
+                .ToList();
+
+            // Query persisted ContractStatusId because detached updates (ChangeTracker.Clear + Update)
+            // set OriginalValue == CurrentValue.
+            var persistedStatusIds = modifiedIds.Count == 0
+                ? new Dictionary<int, int>()
+                : await Contracts.AsNoTracking()
+                    .Where(c => modifiedIds.Contains(c.Id))
+                    .Select(c => new { c.Id, c.ContractStatusId })
+                    .ToDictionaryAsync(c => c.Id, c => c.ContractStatusId, cancellationToken);
+
+            var changes = new List<(Microsoft.EntityFrameworkCore.ChangeTracking.EntityEntry<Contract> Entry, int? From, int To)>();
+            foreach (var entry in candidates)
+            {
+                var to = entry.Entity.ContractStatusId;
+                if (entry.State == EntityState.Added)
+                {
+                    changes.Add((entry, null, to));
+                    continue;
+                }
+
+                var from = persistedStatusIds.TryGetValue(entry.Entity.Id, out var dbStatusId)
+                    ? dbStatusId
+                    : entry.Property(c => c.ContractStatusId).OriginalValue;
+
+                if (from != to)
+                    changes.Add((entry, from, to));
+            }
 
             if (changes.Count == 0)
                 return;

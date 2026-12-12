@@ -203,6 +203,23 @@ namespace SalesApp.Tests
             _db.ContractStatusHistories.Count().Should().Be(5);
         }
 
+        [Fact]
+        public async Task Hook_DetachedUpdateAfterClear_DetectsStatusTransition()
+        {
+            var c = AddContract("C-DETACHED", _seller1, _late1Id);
+            _db.ChangeTracker.Clear();
+
+            c.ContractStatus = null!;
+            c.ContractStatusId = _activeId;
+            _db.Contracts.Update(c);
+            await _db.SaveChangesAsync();
+
+            _db.ContractStatusHistories.Where(h => h.ContractId == c.Id).Should().HaveCount(2);
+            var item = _db.LateChecklistItems.Single(i => i.ContractId == c.Id);
+            item.Outcome.Should().Be(LateChecklistOutcome.Recovered);
+            item.ClosedAt.Should().NotBeNull();
+        }
+
         // ---------------------------------------------------------------- scope
 
         [Fact]
