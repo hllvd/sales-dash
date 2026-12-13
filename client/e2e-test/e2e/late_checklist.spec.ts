@@ -174,19 +174,26 @@ test.describe('[TEAR 4] Late Contracts Checklist', () => {
     await expect(modal.getByTestId('contract-detail-summary')).toContainText('Atrasou 1 vez no último ano');
 
     // Attempt 1: Não responde via WhatsApp
-    await modal.getByRole('radio', { name: 'Não responde' }).click();
-    await modal.getByRole('radio', { name: 'WhatsApp' }).click();
+    const noResponseRadio = modal.getByRole('radio', { name: 'Não responde' });
+    await noResponseRadio.check();
+    await expect(noResponseRadio).toBeChecked();
+    await modal.getByRole('radio', { name: 'WhatsApp' }).check();
     await modal.getByRole('textbox', { name: 'Observação' }).fill('Sem resposta 1');
-    await modal.getByRole('button', { name: 'Registrar contato' }).click();
+    const registerBtn = modal.getByRole('button', { name: 'Registrar contato' });
+    await expect(registerBtn).toBeEnabled();
+    await registerBtn.click();
 
     await expect(modal.getByText('Sem resposta 1')).toBeVisible({ timeout: 10000 });
     await expect(modal.getByText(sellerA.name).first()).toBeVisible();
 
     // Attempt 2: Contato efetuado via Chamada
-    await modal.getByRole('radio', { name: 'Contato efetuado' }).click();
-    await modal.getByRole('radio', { name: 'Chamada' }).click();
+    const effectiveRadio = modal.getByRole('radio', { name: 'Contato efetuado' });
+    await effectiveRadio.check();
+    await expect(effectiveRadio).toBeChecked();
+    await modal.getByRole('radio', { name: 'Chamada' }).check();
     await modal.getByRole('textbox', { name: 'Observação' }).fill('Cliente atendeu');
-    await modal.getByRole('button', { name: 'Registrar contato' }).click();
+    await expect(registerBtn).toBeEnabled();
+    await registerBtn.click();
 
     await expect(modal.getByText('Cliente atendeu')).toBeVisible({ timeout: 10000 });
     await modal.locator('button.mantine-Modal-close').click();
