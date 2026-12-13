@@ -3,10 +3,10 @@ import {
   Card,
   Table,
   Badge,
+  Button,
   Text,
   Group,
   Progress,
-  Tooltip,
   Title,
   Alert
 } from '@mantine/core'
@@ -14,6 +14,7 @@ import {
   IconTrophy,
   IconAward,
   IconArrowRight,
+  IconArrowDown,
   IconCheck,
   IconX,
   IconShieldCheck,
@@ -23,6 +24,8 @@ import {
   IconAdjustments
 } from '@tabler/icons-react'
 import { CareerPlanEvaluation } from '../services/careerPlanService'
+import { useResponsive } from '../hooks/useResponsive'
+import TouchInfoPopover from '../shared/TouchInfoPopover'
 import {
   METRIC_DEFINITIONS,
   MetricDefinition,
@@ -72,23 +75,20 @@ interface MetricBoxProps {
 }
 
 const MetricBox: React.FC<MetricBoxProps> = ({ definition, rawValue, isRequirement }) => (
-  <Tooltip label={definition.tooltip} multiline w={300} withArrow position="top">
-    <div
-      className={`career-plan-metric-box${isRequirement ? ' requirement' : ''}`}
-      data-requirement={isRequirement ? 'true' : 'false'}
-      data-metric-key={definition.key}
-      style={{ cursor: 'help' }}
-    >
-      <div className="career-plan-metric-box-label" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-        <span>{definition.label}</span>
-        <Group gap={4} wrap="nowrap">
-          {isRequirement && <IconShieldCheck size={14} color="#2563eb" />}
-          <IconAlertCircle size={14} style={{ opacity: 0.6 }} />
-        </Group>
-      </div>
-      <div className="career-plan-metric-box-value">{formatMetricValue(definition.kind, rawValue)}</div>
+  <div
+    className={`career-plan-metric-box${isRequirement ? ' requirement' : ''}`}
+    data-requirement={isRequirement ? 'true' : 'false'}
+    data-metric-key={definition.key}
+  >
+    <div className="career-plan-metric-box-label" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
+      <span>{definition.label}</span>
+      <Group gap={4} wrap="nowrap">
+        {isRequirement && <IconShieldCheck size={14} color="#2563eb" />}
+        <TouchInfoPopover content={definition.tooltip} ariaLabel={`Sobre ${definition.label}`} />
+      </Group>
     </div>
-  </Tooltip>
+    <div className="career-plan-metric-box-value">{formatMetricValue(definition.kind, rawValue)}</div>
+  </div>
 )
 
 export const CareerPlanEvaluationView: React.FC<CareerPlanEvaluationViewProps> = ({
@@ -96,6 +96,7 @@ export const CareerPlanEvaluationView: React.FC<CareerPlanEvaluationViewProps> =
   isSimulated = false,
   onResetSimulation
 }) => {
+  const { isMobile } = useResponsive()
   const requirementKeys = getRequirementMetricKeys(evaluation.requirements)
   return (
     <>
@@ -112,14 +113,15 @@ export const CareerPlanEvaluationView: React.FC<CareerPlanEvaluationViewProps> =
               As métricas e requisitos abaixo estão exibindo os valores recalculados com base nas alterações simuladas na tabela de RT Atual. Nada foi gravado no banco de dados.
             </Text>
             {onResetSimulation && (
-              <Badge
+              <Button
+                size="sm"
                 color="yellow"
-                variant="filled"
-                style={{ cursor: 'pointer' }}
+                variant="light"
+                fullWidth={isMobile}
                 onClick={onResetSimulation}
               >
                 Limpar simulação
-              </Badge>
+              </Button>
             )}
           </Group>
         </Alert>
@@ -128,7 +130,7 @@ export const CareerPlanEvaluationView: React.FC<CareerPlanEvaluationViewProps> =
       {/* Level progression cards */}
       <div className="career-plan-level-progression">
         {/* Current level */}
-        <Card withBorder radius="md" p="lg" className="career-plan-card current">
+        <Card withBorder radius="md" p={{ base: 'sm', md: 'lg' }} className="career-plan-card current">
           <div className="career-plan-card-tag">Nível Atual</div>
           <div className="career-plan-card-name">
             <IconTrophy size={26} color="#6366f1" />
@@ -159,16 +161,23 @@ export const CareerPlanEvaluationView: React.FC<CareerPlanEvaluationViewProps> =
 
         {/* Arrow & Reference Closing Info */}
         <div className="career-plan-arrow-col">
-          <IconArrowRight size={32} color="#6366f1" />
-          <Tooltip label={`Data de fechamento (dia ${evaluation.closingDay}) considerada para meses fechados`}>
+          {isMobile ? (
+            <IconArrowDown size={28} color="#6366f1" />
+          ) : (
+            <IconArrowRight size={32} color="#6366f1" />
+          )}
+          <TouchInfoPopover
+            content={`Data de fechamento (dia ${evaluation.closingDay}) considerada para meses fechados`}
+            ariaLabel="Informação sobre data de fechamento"
+          >
             <Badge color="gray" variant="outline" leftSection={<IconCalendar size={12} />}>
               Ref: {fmtDate(evaluation.referenceDate)}
             </Badge>
-          </Tooltip>
+          </TouchInfoPopover>
         </div>
 
         {/* Target level */}
-        <Card withBorder radius="md" p="lg" className="career-plan-card target">
+        <Card withBorder radius="md" p={{ base: 'sm', md: 'lg' }} className="career-plan-card target">
           <div className="career-plan-card-tag">Próximo Nível (Objetivo)</div>
           <div className="career-plan-card-name">
             <IconAward size={26} color="#10b981" />
@@ -199,8 +208,8 @@ export const CareerPlanEvaluationView: React.FC<CareerPlanEvaluationViewProps> =
       </div>
 
       {/* Requirements Table Section */}
-      <Card withBorder radius="md" p="lg" className="career-plan-section-card">
-        <Group justify="space-between" align="center" mb="md">
+      <Card withBorder radius="md" p={{ base: 'sm', md: 'lg' }} className="career-plan-section-card">
+        <Group justify="space-between" align="center" mb="md" wrap="wrap" gap="xs">
           <Group gap="xs">
             <IconShieldCheck size={22} color="#6366f1" />
             <Title order={3} style={{ color: '#1c1c1e', fontWeight: 700, fontSize: '18px' }}>
@@ -279,8 +288,8 @@ export const CareerPlanEvaluationView: React.FC<CareerPlanEvaluationViewProps> =
       </Card>
 
       {/* Consolidated Raw Metrics Section */}
-      <Card withBorder radius="md" p="lg" className="career-plan-section-card">
-        <Group justify="space-between" align="center" mb={4}>
+      <Card withBorder radius="md" p={{ base: 'sm', md: 'lg' }} className="career-plan-section-card">
+        <Group justify="space-between" align="center" mb={4} wrap="wrap" gap="xs">
           <Group gap="xs">
             <IconChartBar size={22} color="#6366f1" />
             <Title order={3} style={{ color: '#1c1c1e', fontWeight: 700, fontSize: '18px' }}>

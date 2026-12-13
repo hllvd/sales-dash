@@ -175,10 +175,11 @@ const MatriculaForm: React.FC<MatriculaFormProps> = ({
             onChange={(e) => handleChange('startDate', e.target.value)}
             style={{
               width: '100%',
+              boxSizing: 'border-box',
               padding: '10px 12px',
               borderRadius: '6px',
               border: '1px solid #ced4da',
-              fontSize: '14px',
+              fontSize: '16px',
               backgroundColor: 'white',
               color: '#212529',
               transition: 'border-color 0.15s ease-in-out'
@@ -193,10 +194,11 @@ const MatriculaForm: React.FC<MatriculaFormProps> = ({
             onChange={(e) => handleChange('endDate', e.target.value)}
             style={{
               width: '100%',
+              boxSizing: 'border-box',
               padding: '10px 12px',
               borderRadius: '6px',
               border: '1px solid #ced4da',
-              fontSize: '14px',
+              fontSize: '16px',
               backgroundColor: 'white',
               color: '#212529',
               transition: 'border-color 0.15s ease-in-out'

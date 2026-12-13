@@ -312,6 +312,8 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
   padding: 14px 18px;
   background: #ffffff;
   border-radius: 8px;
@@ -362,8 +364,31 @@
 }
 
 @media (max-width: 768px) {
+  .team-calendar-page {
+    padding: 8px;
+  }
+
+  .team-calendar-details-pane {
+    padding: 12px;
+  }
+
+  .team-calendar-stepper .mantine-Stepper-steps {
+    flex-wrap: wrap !important;
+  }
+
+  .team-calendar-period-card {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 12px;
+  }
+
   .team-calendar-preview-columns {
     grid-template-columns: 1fr;
+  }
+
+  .team-calendar-preview-col {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
   }
 }
 

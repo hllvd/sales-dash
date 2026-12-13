@@ -446,7 +446,9 @@
     gap: 12px;
   }
 
-  .pagination .pagination-btn {
+  .pagination .pagination-btn,
+  .pagination .mantine-Button-root {
     width: 100%;
+    min-height: 44px;
   }
 }

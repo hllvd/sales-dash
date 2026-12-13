@@ -47,6 +47,10 @@ namespace SalesApp.Data
         public DbSet<SurveyAssignment> SurveyAssignments { get; set; }
         public DbSet<SurveyResponse> SurveyResponses { get; set; }
         public DbSet<FeatureFlag> FeatureFlags { get; set; }
+        public DbSet<ContractStatusHistory> ContractStatusHistories { get; set; }
+        public DbSet<LateChecklistItem> LateChecklistItems { get; set; }
+        public DbSet<LateChecklistAssignment> LateChecklistAssignments { get; set; }
+        public DbSet<LateChecklistContactAttempt> LateChecklistContactAttempts { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -658,6 +662,39 @@ namespace SalesApp.Data
                 entity.Property(e => e.Description).HasMaxLength(500);
                 entity.Property(e => e.IsEnabled).HasDefaultValue(false);
             });
+
+            // Late checklist
+            modelBuilder.Entity<ContractStatusHistory>(entity =>
+            {
+                entity.HasKey(e => e.Id);
+                entity.HasOne(e => e.Contract).WithMany().HasForeignKey(e => e.ContractId).OnDelete(DeleteBehavior.Cascade);
+                entity.HasIndex(e => new { e.ContractId, e.ChangedAt });
+            });
+
+            modelBuilder.Entity<LateChecklistItem>(entity =>
+            {
+                entity.HasKey(e => e.Id);
+                entity.Property(e => e.CurrentLateLevel).IsRequired().HasMaxLength(20);
+                entity.HasOne(e => e.Contract).WithMany().HasForeignKey(e => e.ContractId).OnDelete(DeleteBehavior.Cascade);
+                entity.HasIndex(e => new { e.ContractId, e.Outcome });
+                entity.HasIndex(e => e.OpenedAt);
+            });
+
+            modelBuilder.Entity<LateChecklistAssignment>(entity =>
+            {
+                entity.HasKey(e => e.Id);
+                entity.HasOne(e => e.Item).WithMany(i => i.Assignments).HasForeignKey(e => e.ItemId).OnDelete(DeleteBehavior.Cascade);
+                entity.HasIndex(e => new { e.ItemId, e.AssignedUserId }).IsUnique();
+                entity.HasIndex(e => e.AssignedUserId);
+            });
+
+            modelBuilder.Entity<LateChecklistContactAttempt>(entity =>
+            {
+                entity.HasKey(e => e.Id);
+                entity.Property(e => e.Notes).HasMaxLength(1000);
+                entity.HasOne(e => e.Item).WithMany(i => i.Attempts).HasForeignKey(e => e.ItemId).OnDelete(DeleteBehavior.Cascade);
+                entity.HasIndex(e => new { e.ItemId, e.AttemptedAt });
+            });
         }
         
         protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
@@ -672,10 +709,113 @@ namespace SalesApp.Data
         {
             await SyncUserInternalIdsAsync(cancellationToken);
             await SyncEntityUserInternalIdsAsync(cancellationToken);
+            await TrackContractStatusChangesAsync(cancellationToken);
             var auditEntries = OnBeforeSaveChanges();
             var result = await base.SaveChangesAsync(cancellationToken);
             await OnAfterSaveChanges(auditEntries);
             return result;
+        }
+
+        /// <summary>
+        /// Records contract status transitions and keeps late-checklist cycles in sync.
+        /// Centralized here because contract status is written from many places (API, imports, approvals).
+        /// </summary>
+        private async Task TrackContractStatusChangesAsync(CancellationToken cancellationToken)
+        {
+            var candidates = ChangeTracker.Entries<Contract>()
+                .Where(e => e.State == EntityState.Added
+                    || (e.State == EntityState.Modified && e.Property(c => c.ContractStatusId).IsModified))
+                .ToList();
+
+            if (candidates.Count == 0)
+                return;
+
+            var modifiedIds = candidates
+                .Where(e => e.State == EntityState.Modified)
+                .Select(e => e.Entity.Id)
+                .ToList();
+
+            // Query persisted ContractStatusId because detached updates (ChangeTracker.Clear + Update)
+            // set OriginalValue == CurrentValue.
+            var persistedStatusIds = modifiedIds.Count == 0
+                ? new Dictionary<int, int>()
+                : await Contracts.AsNoTracking()
+                    .Where(c => modifiedIds.Contains(c.Id))
+                    .Select(c => new { c.Id, c.ContractStatusId })
+                    .ToDictionaryAsync(c => c.Id, c => c.ContractStatusId, cancellationToken);
+
+            var changes = new List<(Microsoft.EntityFrameworkCore.ChangeTracking.EntityEntry<Contract> Entry, int? From, int To)>();
+            foreach (var entry in candidates)
+            {
+                var to = entry.Entity.ContractStatusId;
+                if (entry.State == EntityState.Added)
+                {
+                    changes.Add((entry, null, to));
+                    continue;
+                }
+
+                var from = persistedStatusIds.TryGetValue(entry.Entity.Id, out var dbStatusId)
+                    ? dbStatusId
+                    : entry.Property(c => c.ContractStatusId).OriginalValue;
+
+                if (from != to)
+                    changes.Add((entry, from, to));
+            }
+
+            if (changes.Count == 0)
+                return;
+
+            var statusNames = await ContractStatuses.AsNoTracking()
+                .ToDictionaryAsync(s => s.Id, s => s.Name, cancellationToken);
+            string? NameOf(int? id) => id.HasValue && statusNames.TryGetValue(id.Value, out var n) ? n : null;
+
+            var existingIds = changes.Where(c => c.Entry.State == EntityState.Modified).Select(c => c.Entry.Entity.Id).ToList();
+            var openItems = existingIds.Count == 0
+                ? new Dictionary<int, LateChecklistItem>()
+                : (await LateChecklistItems
+                    .Where(i => existingIds.Contains(i.ContractId) && i.Outcome == LateChecklistOutcome.Open)
+                    .ToListAsync(cancellationToken))
+                    .GroupBy(i => i.ContractId)
+                    .ToDictionary(g => g.Key, g => g.OrderByDescending(i => i.OpenedAt).First());
+
+            var now = DateTime.UtcNow;
+            foreach (var (entry, from, to) in changes)
+            {
+                var contract = entry.Entity;
+                var toName = NameOf(to);
+                openItems.TryGetValue(contract.Id, out var openItem);
+
+                ContractStatusHistories.Add(new ContractStatusHistory
+                {
+                    Contract = contract,
+                    FromStatusId = from,
+                    ToStatusId = to,
+                    ChangedAt = now
+                });
+
+                switch (SalesApp.Services.LateChecklistTransitions.Decide(NameOf(from), toName, openItem != null))
+                {
+                    case SalesApp.Services.LateCycleAction.Open:
+                        LateChecklistItems.Add(new LateChecklistItem
+                        {
+                            Contract = contract,
+                            OpenedAt = now,
+                            CurrentLateLevel = toName!
+                        });
+                        break;
+                    case SalesApp.Services.LateCycleAction.UpdateLevel:
+                        openItem!.CurrentLateLevel = toName!;
+                        break;
+                    case SalesApp.Services.LateCycleAction.CloseRecovered:
+                        openItem!.Outcome = LateChecklistOutcome.Recovered;
+                        openItem.ClosedAt = now;
+                        break;
+                    case SalesApp.Services.LateCycleAction.CloseLost:
+                        openItem!.Outcome = LateChecklistOutcome.Lost;
+                        openItem.ClosedAt = now;
+                        break;
+                }
+            }
         }
 
         private async Task SyncUserInternalIdsAsync(CancellationToken cancellationToken)

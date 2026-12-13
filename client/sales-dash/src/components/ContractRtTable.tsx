@@ -24,6 +24,7 @@ import {
   computeNextCurrentCellState,
   isContractStateModified
 } from './ContractRtSimulationLogic'
+import { useResponsive } from '../hooks/useResponsive'
 
 interface ContractRtTableProps {
   userId?: string
@@ -161,6 +162,7 @@ export const ContractRtTable: React.FC<ContractRtTableProps> = ({
   onSimulationChange,
   resetTrigger
 }) => {
+  const { isMobile } = useResponsive()
   const [loading, setLoading] = useState<boolean>(true)
   const [error, setError] = useState<string | null>(null)
   const [pageData, setPageData] = useState<ContractRtPage | null>(null)
@@ -294,12 +296,12 @@ export const ContractRtTable: React.FC<ContractRtTableProps> = ({
   const modifiedCount = Object.keys(overrides).length
 
   return (
-    <Card className="career-plan-card" style={{ marginTop: 24, padding: 24 }}>
+    <Card className="career-plan-card" p={{ base: 'sm', md: 'lg' }} style={{ marginTop: isMobile ? 16 : 24 }}>
       <Group justify="space-between" align="flex-start" mb="md" wrap="wrap" gap="sm">
         <div>
           <Group gap="xs">
             <IconReceipt2 size={22} style={{ color: '#6366f1' }} />
-            <Text fw={700} fz={18} c="#111827">
+            <Text fw={700} fz={isMobile ? 16 : 18} c="#111827">
               Acompanhamento de Contratos (RT1 a RT6 e RT Atual)
             </Text>
           </Group>
@@ -308,7 +310,7 @@ export const ContractRtTable: React.FC<ContractRtTableProps> = ({
           </Text>
         </div>
 
-        <Group gap="xs" align="center">
+        <Group gap="xs" align="center" wrap="wrap">
           {pageData && (
             <Badge variant="light" color="indigo" size="lg">
               {pageData.totalCount} contrato{pageData.totalCount === 1 ? '' : 's'}
@@ -317,7 +319,7 @@ export const ContractRtTable: React.FC<ContractRtTableProps> = ({
 
           {!isSimulatorActive ? (
             <Button
-              size="xs"
+              size={isMobile ? 'sm' : 'xs'}
               variant="light"
               color="indigo"
               leftSection={<IconAdjustments size={15} />}
@@ -329,7 +331,7 @@ export const ContractRtTable: React.FC<ContractRtTableProps> = ({
             <>
               {modifiedCount > 0 && (
                 <Button
-                  size="xs"
+                  size={isMobile ? 'sm' : 'xs'}
                   variant="light"
                   color="yellow"
                   loading={simulating}
@@ -340,7 +342,7 @@ export const ContractRtTable: React.FC<ContractRtTableProps> = ({
                 </Button>
               )}
               <Button
-                size="xs"
+                size={isMobile ? 'sm' : 'xs'}
                 variant="subtle"
                 color="red"
                 leftSection={<IconX size={15} />}
@@ -422,11 +424,11 @@ export const ContractRtTable: React.FC<ContractRtTableProps> = ({
 
       {!loading && !error && pageData && pageData.items.length > 0 && (
         <Stack gap="md">
-          <div style={{ overflowX: 'auto' }}>
-            <Table striped highlightOnHover withTableBorder withColumnBorders style={{ minWidth: 900 }}>
+          <div style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
+            <Table striped highlightOnHover withTableBorder withColumnBorders style={{ minWidth: isSimulatorActive ? 960 : 900 }}>
               <Table.Thead style={{ backgroundColor: '#f1f5f9' }}>
                 <Table.Tr>
-                  <Table.Th style={{ fontSize: 13 }}>Nº do Contrato</Table.Th>
+                  <Table.Th className="rt-sticky-col" style={{ fontSize: 13, backgroundColor: '#f1f5f9' }}>Nº do Contrato</Table.Th>
                   <Table.Th style={{ fontSize: 13 }}>Cliente</Table.Th>
                   <Table.Th style={{ fontSize: 13, textAlign: 'right' }}>Valor</Table.Th>
                   <Table.Th style={{ fontSize: 13 }}>Data do Contrato</Table.Th>
@@ -453,7 +455,7 @@ export const ContractRtTable: React.FC<ContractRtTableProps> = ({
                       key={row.contractNumber}
                       className={isModified ? 'rt-row-modified' : undefined}
                     >
-                      <Table.Td style={{ fontWeight: 600, fontSize: 13 }}>
+                      <Table.Td className="rt-sticky-col" style={{ fontWeight: 600, fontSize: 13, backgroundColor: isModified ? '#fefce8' : '#ffffff' }}>
                         <Group gap={6} wrap="nowrap">
                           <span>{row.contractNumber}</span>
                           {isModified && (

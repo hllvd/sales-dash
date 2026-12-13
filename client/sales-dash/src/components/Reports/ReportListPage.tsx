@@ -24,12 +24,14 @@ import {
   IconTrash,
   IconCopy
 } from '@tabler/icons-react';
+import { useResponsive } from '../../hooks/useResponsive';
 import Menu from '../Menu';
 import { getReportFilters, deleteReportFilter, createReportFilter, ReportFilter } from '../../services/reportFilterService';
 import StandardModal from '../../shared/StandardModal';
 import { notifications } from '@mantine/notifications';
 
 const ReportListPage: React.FC = () => {
+  const { isMobile } = useResponsive();
   const [reports, setReports] = useState<ReportFilter[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -129,11 +131,11 @@ const ReportListPage: React.FC = () => {
     const canEditDelete = isSuperadmin && (isOwner || isMasterSuperadmin);
 
     return (
-      <Card key={report.filterId} shadow="sm" padding="lg" radius="md" withBorder mb="md">
-        <Group justify="space-between" mb="xs">
-          <Group>
+      <Card key={report.filterId} shadow="sm" padding={isMobile ? 'sm' : 'lg'} radius="md" withBorder mb="md">
+        <Group justify="space-between" mb="xs" wrap="wrap" gap="xs">
+          <Group gap="xs" wrap="wrap" style={{ flex: 1, minWidth: 0 }}>
             {report.scope === 'shared' ? <IconUsers size={20} color="gray" /> : <IconLock size={20} color="gray" />}
-            <Text fw={500} size="lg">{report.name}</Text>
+            <Text fw={500} size={isMobile ? 'md' : 'lg'} style={{ overflowWrap: 'anywhere' }}>{report.name}</Text>
             <Badge color={report.scope === 'shared' ? 'blue' : 'gray'}>
               {report.scope === 'shared' ? 'Compartilhado' : 'Privado'}
             </Badge>
@@ -146,24 +148,24 @@ const ReportListPage: React.FC = () => {
           
           <Group gap="xs">
             <Tooltip label="Executar Relatório">
-              <ActionIcon variant="light" color="green" onClick={() => window.location.hash = `#/reports/${report.filterId}/results`}>
+              <ActionIcon variant="light" color="green" size={isMobile ? 'lg' : 'md'} onClick={() => window.location.hash = `#/reports/${report.filterId}/results`}>
                 <IconPlayerPlay size={18} />
               </ActionIcon>
             </Tooltip>
             <Tooltip label="Clonar Relatório">
-              <ActionIcon variant="light" color="gray" onClick={() => handleClone(report)}>
+              <ActionIcon variant="light" color="gray" size={isMobile ? 'lg' : 'md'} onClick={() => handleClone(report)}>
                 <IconCopy size={18} />
               </ActionIcon>
             </Tooltip>
             {canEditDelete && (
               <>
                 <Tooltip label="Editar Relatório">
-                  <ActionIcon variant="light" color="blue" onClick={() => window.location.hash = `#/reports/${report.filterId}/edit`}>
+                  <ActionIcon variant="light" color="blue" size={isMobile ? 'lg' : 'md'} onClick={() => window.location.hash = `#/reports/${report.filterId}/edit`}>
                     <IconEdit size={18} />
                   </ActionIcon>
                 </Tooltip>
                 <Tooltip label="Excluir Relatório">
-                  <ActionIcon variant="light" color="red" onClick={() => setDeleteConfirm(report.filterId)}>
+                  <ActionIcon variant="light" color="red" size={isMobile ? 'lg' : 'md'} onClick={() => setDeleteConfirm(report.filterId)}>
                     <IconTrash size={18} />
                   </ActionIcon>
                 </Tooltip>
@@ -187,37 +189,38 @@ const ReportListPage: React.FC = () => {
 
   return (
     <Menu>
-      <div style={{ padding: '20px', maxWidth: '1200px', margin: '0 auto' }}>
-        <Group justify="space-between" align="flex-start" mb="xl">
+      <div style={{ padding: isMobile ? '8px' : '20px', maxWidth: '1200px', margin: '0 auto' }}>
+        <Group justify="space-between" align="flex-start" mb={isMobile ? 'md' : 'xl'} wrap="wrap" gap="sm">
           <div>
             <Title order={2} size="h2">Relatórios</Title>
             <Text c="dimmed">Configurações de filtros salvos para contratos</Text>
           </div>
           {isSuperadmin && (
-            <Button leftSection={<IconPlus size={16} />} onClick={() => window.location.hash = '#/reports/new'}>
+            <Button leftSection={<IconPlus size={16} />} fullWidth={isMobile} onClick={() => window.location.hash = '#/reports/new'}>
               Novo Relatório
             </Button>
           )}
         </Group>
 
-        <Group mb="xl" style={{ display: 'flex' }}>
+        <Stack gap="sm" mb={isMobile ? 'md' : 'xl'} style={isMobile ? undefined : { flexDirection: 'row', alignItems: 'center' }}>
           <TextInput
             placeholder="Buscar relatórios..."
             leftSection={<IconSearch size={16} />}
             value={search}
             onChange={(e) => setSearch(e.currentTarget.value)}
-            style={{ flex: 1 }}
+            style={{ flex: 1, width: isMobile ? '100%' : undefined }}
           />
           <SegmentedControl
             value={scopeFilter}
             onChange={setScopeFilter}
+            fullWidth={isMobile}
             data={[
               { label: 'Todos', value: 'all' },
               { label: 'Compartilhados', value: 'shared' },
               { label: 'Meus', value: 'mine' },
             ]}
           />
-        </Group>
+        </Stack>
 
         {loading ? (
           <Center mt="xl"><Loader /></Center>

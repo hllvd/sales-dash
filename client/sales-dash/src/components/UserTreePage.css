@@ -79,6 +79,7 @@
 
 .tree-stats-bar {
   display: flex;
+  flex-wrap: wrap;
   gap: 12px;
   margin-bottom: 20px;
   padding-bottom: 16px;
@@ -165,13 +166,19 @@
   margin-bottom: 4px;
 }
 
+@media (hover: none), (max-width: 768px) {
+  .tree-node-action {
+    opacity: 1 !important;
+  }
+}
+
 @media (max-width: 768px) {
   .tree-page-container {
-    padding: 16px;
+    padding: 8px;
   }
 
   .tree-page-title {
-    font-size: 24px;
+    font-size: 22px;
   }
 
   .tree-controls-card .mantine-Group-root {
@@ -179,14 +186,19 @@
     align-items: stretch;
   }
 
-  .tree-controls-card input,
-  .tree-controls-card div {
+  .tree-controls-card .mantine-InputWrapper-root,
+  .tree-controls-card .mantine-Button-root {
     max-width: 100% !important;
     width: 100%;
   }
 
+  .mantine-Tree-subtree {
+    padding-left: 10px !important;
+    margin-left: 8px;
+  }
+
   .tree-node-group {
-    min-width: unset;
-    width: 100%;
+    min-width: 260px;
+    width: fit-content;
   }
 }

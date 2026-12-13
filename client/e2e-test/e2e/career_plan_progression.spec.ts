@@ -374,7 +374,7 @@ test.describe('Career Plan Progression E2E Tests', () => {
     await expect(page.getByText('Valores Simulados').first()).toBeVisible();
 
     // 8. Click "Limpar" button
-    const clearBtn = page.getByRole('button', { name: /Limpar/ });
+    const clearBtn = page.getByRole('button', { name: /Limpar \(\d+\)/ });
     await expect(clearBtn).toBeVisible();
     await clearBtn.click();
 

@@ -42,6 +42,7 @@ import {
   IconFilter
 } from '@tabler/icons-react';
 import Menu from '../Menu';
+import { useResponsive } from '../../hooks/useResponsive';
 import { notifications } from '@mantine/notifications';
 import { 
   getReportFilter, 
@@ -214,6 +215,7 @@ const DEFAULT_REPORT_STATUSES = [
 ];
 
 const ReportFormPage: React.FC<ReportFormPageProps> = ({ filterId }) => {
+  const { isMobile } = useResponsive();
   const [localFilterId, setLocalFilterId] = useState<string | undefined>(filterId);
   const isEditMode = !!localFilterId;
 
@@ -971,33 +973,62 @@ const ReportFormPage: React.FC<ReportFormPageProps> = ({ filterId }) => {
               {/* Date Ranges Presets */}
               <div>
                 <Text size="sm" fw={500} mb="xs">Intervalo de Datas</Text>
-                <SegmentedControl
-                  value={dateRangePreset}
-                  onChange={(val: any) => handleDatePresetChange(val)}
-                  data={[
-                    { label: 'Últimos 30 dias', value: '30d' },
-                    { label: 'Últimos 12 meses', value: '12m' },
-                    { label: 'Últimos 15 meses', value: '15m' },
-                    { label: 'Personalizado', value: 'custom' },
-                  ]}
-                  fullWidth
-                  mb="xs"
-                  size="sm"
-                />
+                {isMobile ? (
+                  <Select
+                    value={dateRangePreset}
+                    onChange={(val) => val && handleDatePresetChange(val as any)}
+                    data={[
+                      { label: 'Últimos 30 dias', value: '30d' },
+                      { label: 'Últimos 12 meses', value: '12m' },
+                      { label: 'Últimos 15 meses', value: '15m' },
+                      { label: 'Personalizado', value: 'custom' },
+                    ]}
+                    allowDeselect={false}
+                    mb="xs"
+                    size="sm"
+                  />
+                ) : (
+                  <SegmentedControl
+                    value={dateRangePreset}
+                    onChange={(val: any) => handleDatePresetChange(val)}
+                    data={[
+                      { label: 'Últimos 30 dias', value: '30d' },
+                      { label: 'Últimos 12 meses', value: '12m' },
+                      { label: 'Últimos 15 meses', value: '15m' },
+                      { label: 'Personalizado', value: 'custom' },
+                    ]}
+                    fullWidth
+                    mb="xs"
+                    size="sm"
+                  />
+                )}
 
                 {dateRangePreset === 'custom' && (
                   <Paper withBorder p="sm" radius="sm" mt="xs" style={{ backgroundColor: '#f9fafb' }}>
                     <Stack gap="sm">
-                      <SegmentedControl
-                        value={dateMode}
-                        onChange={(val: any) => setDateMode(val)}
-                        data={[
-                          { label: 'Intervalo de Datas Absoluto', value: 'absolute' },
-                          { label: 'Datas Relativas', value: 'relative' },
-                        ]}
-                        size="xs"
-                        fullWidth
-                      />
+                      {isMobile ? (
+                        <Select
+                          value={dateMode}
+                          onChange={(val) => val && setDateMode(val as any)}
+                          data={[
+                            { label: 'Intervalo de Datas Absoluto', value: 'absolute' },
+                            { label: 'Datas Relativas', value: 'relative' },
+                          ]}
+                          allowDeselect={false}
+                          size="sm"
+                        />
+                      ) : (
+                        <SegmentedControl
+                          value={dateMode}
+                          onChange={(val: any) => setDateMode(val)}
+                          data={[
+                            { label: 'Intervalo de Datas Absoluto', value: 'absolute' },
+                            { label: 'Datas Relativas', value: 'relative' },
+                          ]}
+                          size="xs"
+                          fullWidth
+                        />
+                      )}
 
                       {dateMode === 'absolute' ? (
                         <DatePickerInput
@@ -1011,7 +1042,7 @@ const ReportFormPage: React.FC<ReportFormPageProps> = ({ filterId }) => {
                         />
                       ) : (
                         <Grid gutter="xs">
-                          <Grid.Col span={6}>
+                          <Grid.Col span={{ base: 12, sm: 6 }}>
                             <Select
                               label="Início Relativo"
                               placeholder="ex: 1 mês atrás"
@@ -1036,7 +1067,7 @@ const ReportFormPage: React.FC<ReportFormPageProps> = ({ filterId }) => {
                               size="xs"
                             />
                           </Grid.Col>
-                          <Grid.Col span={6}>
+                          <Grid.Col span={{ base: 12, sm: 6 }}>
                             <Select
                               label="Término Relativo"
                               placeholder="ex: Agora"
@@ -1474,18 +1505,33 @@ const ReportFormPage: React.FC<ReportFormPageProps> = ({ filterId }) => {
             <Text size="xs" c="dimmed" mb="md">Agregue os valores monetários totais por uma propriedade central.</Text>
             
             <Stack gap="sm">
-              <SegmentedControl
-                value={groupingType}
-                onChange={(val: any) => handleGroupingTypeChange(val)}
-                data={[
-                  { label: 'Nenhum', value: 'none' },
-                  { label: 'Por Equipe', value: 'team' },
-                  { label: 'Por E-mail', value: 'email' },
-                  { label: 'Por Nível', value: 'classification' },
-                ]}
-                fullWidth
-                size="sm"
-              />
+              {isMobile ? (
+                <Select
+                  value={groupingType}
+                  onChange={(val) => val && handleGroupingTypeChange(val as any)}
+                  data={[
+                    { label: 'Nenhum', value: 'none' },
+                    { label: 'Por Equipe', value: 'team' },
+                    { label: 'Por E-mail', value: 'email' },
+                    { label: 'Por Nível', value: 'classification' },
+                  ]}
+                  allowDeselect={false}
+                  size="sm"
+                />
+              ) : (
+                <SegmentedControl
+                  value={groupingType}
+                  onChange={(val: any) => handleGroupingTypeChange(val)}
+                  data={[
+                    { label: 'Nenhum', value: 'none' },
+                    { label: 'Por Equipe', value: 'team' },
+                    { label: 'Por E-mail', value: 'email' },
+                    { label: 'Por Nível', value: 'classification' },
+                  ]}
+                  fullWidth
+                  size="sm"
+                />
+              )}
 
               {groupingType === 'team' && (
                 <Switch
@@ -1526,7 +1572,7 @@ const ReportFormPage: React.FC<ReportFormPageProps> = ({ filterId }) => {
                     <Select
                       label="Tipo de Retenção do Sumário"
                       size="xs"
-                      w={300}
+                      w={{ base: '100%', sm: 300 }}
                       value={summaryRetentionType}
                       onChange={(val) => setSummaryRetentionType((val as 'standard' | 'strict') || 'standard')}
                       data={[
@@ -1548,9 +1594,10 @@ const ReportFormPage: React.FC<ReportFormPageProps> = ({ filterId }) => {
               <Modal
                 opened={columnModalOpen}
                 onClose={() => setColumnModalOpen(false)}
+                fullScreen={isMobile}
                 title={<Title order={3} style={{ color: '#1c1c1e', fontWeight: 700 }}>Selecione as Colunas do Relatório</Title>}
                 size="lg"
-                centered
+                centered={!isMobile}
               >
                 <Stack gap="md">
                   <TextInput
@@ -1586,7 +1633,7 @@ const ReportFormPage: React.FC<ReportFormPageProps> = ({ filterId }) => {
                             >
                               <Group justify="space-between" wrap="nowrap">
                                 <Stack gap={2} style={{ flex: 1 }}>
-                                  <Group gap="xs" wrap="nowrap">
+                                  <Group gap="xs" wrap="wrap">
                                     <Text fw={600} size="sm" style={{ color: isSelected ? '#4f46e5' : '#1c1c1e' }}>
                                       {item.title}
                                     </Text>
@@ -1631,14 +1678,14 @@ const ReportFormPage: React.FC<ReportFormPageProps> = ({ filterId }) => {
                     <Card key={`${col.source}-${col.field}`} withBorder padding="xs" radius="sm" style={{ backgroundColor: '#ffffff' }}>
                       <Grid align="center" gutter="xs">
                         {/* Grip & Reorder arrows */}
-                        <Grid.Col span={2}>
+                        <Grid.Col span={{ base: 3, sm: 2 }}>
                           <Group gap="xs" wrap="nowrap" justify="center">
                             <IconGripVertical size={16} style={{ color: '#dbe1e6' }} />
                             <Stack gap={2}>
-                              <ActionIcon variant="subtle" size="xs" onClick={() => handleMoveColumn(index, 'up')} disabled={index === 0}>
+                              <ActionIcon variant="subtle" size={isMobile ? 'sm' : 'xs'} onClick={() => handleMoveColumn(index, 'up')} disabled={index === 0}>
                                 <IconArrowUp size={12} />
                               </ActionIcon>
-                               <ActionIcon variant="subtle" size="xs" onClick={() => handleMoveColumn(index, 'down')} disabled={index === outputColumns.length - 1}>
+                               <ActionIcon variant="subtle" size={isMobile ? 'sm' : 'xs'} onClick={() => handleMoveColumn(index, 'down')} disabled={index === outputColumns.length - 1}>
                                 <IconArrowDown size={12} />
                               </ActionIcon>
                             </Stack>
@@ -1646,7 +1693,7 @@ const ReportFormPage: React.FC<ReportFormPageProps> = ({ filterId }) => {
                         </Grid.Col>
 
                         {/* Column Info */}
-                        <Grid.Col span={{ base: 5, sm: 4 }}>
+                        <Grid.Col span={{ base: 9, sm: 4 }}>
                           <Stack gap={2}>
                             <Text fw={600} size="xs" style={{ color: '#1c1c1e' }} truncate="end">
                               {(COLUMN_METADATA_DICT[`${col.source}|${col.field}`]?.title) || col.label || col.field}
@@ -1659,28 +1706,28 @@ const ReportFormPage: React.FC<ReportFormPageProps> = ({ filterId }) => {
                         </Grid.Col>
 
                         {/* Formatting & Editing in-place */}
-                        <Grid.Col span={{ base: 5, sm: 6 }}>
-                          <Group gap={4} justify="flex-end" wrap="nowrap">
+                        <Grid.Col span={{ base: 12, sm: 6 }}>
+                          <Group gap="xs" justify={isMobile ? 'space-between' : 'flex-end'} wrap={isMobile ? 'wrap' : 'nowrap'}>
                             <TextInput
                               placeholder="Rótulo"
                               value={col.label}
                               onChange={(e) => handleLabelChange(index, e.currentTarget.value)}
                               size="xs"
-                              w={120}
+                              w={isMobile ? '100%' : 120}
                             />
                             <Select
                               placeholder="Formato"
                               value={col.format || ''}
                               onChange={(val) => handleFormatChange(index, val)}
                               size="xs"
-                              w={100}
+                              w={isMobile ? 'calc(100% - 42px)' : 100}
                               data={[
                                 { value: '', label: 'Padrão' },
                                 { value: 'br', label: 'BRL (BR)' },
                                 { value: 'percentage', label: 'Porcentagem' }
                               ]}
                             />
-                            <ActionIcon color="red" variant="subtle" size="sm" onClick={() => handleRemoveColumn(index)}>
+                            <ActionIcon color="red" variant="subtle" size={isMobile ? 'md' : 'sm'} onClick={() => handleRemoveColumn(index)}>
                               <IconTrash size={14} />
                             </ActionIcon>
                           </Group>
@@ -1740,17 +1787,31 @@ const ReportFormPage: React.FC<ReportFormPageProps> = ({ filterId }) => {
             <Grid gutter="md" align="flex-end">
               <Grid.Col span={{ base: 12, sm: 4 }}>
                 <Text size="sm" fw={500} mb="xs">Tipo de Exibição</Text>
-                <SegmentedControl
-                  value={outputType}
-                  onChange={setOutputType}
-                  data={[
-                    { label: 'Tabela Apenas', value: 'table' },
-                    { label: 'Gráfico Apenas', value: 'chart' },
-                    { label: 'Tabela e Gráfico', value: 'both' }
-                  ]}
-                  fullWidth
-                  size="sm"
-                />
+                {isMobile ? (
+                  <Select
+                    value={outputType}
+                    onChange={(val) => val && setOutputType(val)}
+                    data={[
+                      { label: 'Tabela Apenas', value: 'table' },
+                      { label: 'Gráfico Apenas', value: 'chart' },
+                      { label: 'Tabela e Gráfico', value: 'both' }
+                    ]}
+                    allowDeselect={false}
+                    size="sm"
+                  />
+                ) : (
+                  <SegmentedControl
+                    value={outputType}
+                    onChange={setOutputType}
+                    data={[
+                      { label: 'Tabela Apenas', value: 'table' },
+                      { label: 'Gráfico Apenas', value: 'chart' },
+                      { label: 'Tabela e Gráfico', value: 'both' }
+                    ]}
+                    fullWidth
+                    size="sm"
+                  />
+                )}
               </Grid.Col>
 
               {outputType !== 'table' && (
@@ -1794,8 +1855,8 @@ const ReportFormPage: React.FC<ReportFormPageProps> = ({ filterId }) => {
           </Paper>
 
           {/* Section 7: Results Preview */}
-          <Paper shadow="sm" p="lg" radius="md" withBorder style={{ backgroundColor: '#ffffff' }}>
-            <Group justify="space-between" mb="md" wrap="nowrap">
+          <Paper shadow="sm" p={isMobile ? 'sm' : 'lg'} radius="md" withBorder style={{ backgroundColor: '#ffffff' }}>
+            <Group justify="space-between" mb="md" wrap="wrap" gap="sm">
               <Stack gap={2}>
                 <Title order={4} style={{ color: '#1c1c1e', fontWeight: 600 }}>Prévia do Relatório</Title>
                 <Text size="xs" c="dimmed">Visualização dos dados de prévia carregados dinamicamente.</Text>

@@ -5,6 +5,7 @@ All notable changes to this project will be documented in this file.
 ## [Unreleased]
 
 ### Added
+- **Late Contracts Checklist** (`#/late-checklist`, flag `late_checklist`): per-cycle checklist of Late1–Late3 contracts with contact attempts, multi-responsible assignment, status history and per-consultant stats.
 - PowerBI Scraper integration with dynamic user credentials support.
 - Centralized `ScrapeResult` model in C# API.
 - Automated CSV import trigger upon successful scrape completion.

@@ -428,7 +428,7 @@
 /* Responsive */
 @media (max-width: 768px) {
   .my-contracts-page {
-    padding: 12px;
+    padding: 8px;
     width: 100%;
     max-width: 100%;
     box-sizing: border-box;
@@ -438,8 +438,8 @@
   .my-contracts-header {
     flex-direction: column;
     align-items: stretch;
-    gap: 16px;
-    margin-bottom: 24px;
+    gap: 12px;
+    margin-bottom: 16px;
   }
 
   .header-actions {
@@ -449,9 +449,14 @@
     gap: 8px;
   }
 
-  .header-actions > * {
+  .header-actions > .mobile-primary-cta {
+    flex: 1 1 100%;
+    min-height: 44px;
+  }
+
+  .header-actions > *:not(.mobile-primary-cta) {
     flex: 1 1 calc(50% - 8px);
-    min-width: 130px;
+    min-width: 120px;
   }
 
   .header-actions button {
@@ -461,9 +466,12 @@
   .date-filters {
     flex-direction: column;
     align-items: stretch;
-    padding: 14px;
+    padding: 4px 0;
     gap: 12px;
     width: 100%;
+    margin-bottom: 0;
+    border: none;
+    background: transparent;
     box-sizing: border-box;
   }
 

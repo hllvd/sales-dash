@@ -25,6 +25,7 @@ import {
   IconPlus,
   IconGripVertical
 } from '@tabler/icons-react';
+import { useResponsive } from '../../hooks/useResponsive';
 import Menu from '../Menu';
 import { notifications } from '@mantine/notifications';
 import { getReportFilters, ReportFilter } from '../../services/reportFilterService';
@@ -42,6 +43,7 @@ interface ViewFormPageProps {
 }
 
 const ViewFormPage: React.FC<ViewFormPageProps> = ({ viewId }) => {
+  const { isMobile } = useResponsive();
   const [localViewId, setLocalViewId] = useState<string | undefined>(viewId);
   const isEditMode = !!localViewId;
 
@@ -328,13 +330,13 @@ const ViewFormPage: React.FC<ViewFormPageProps> = ({ viewId }) => {
                         </Text>
                       </Group>
                       <Group gap="xs">
-                        <ActionIcon variant="subtle" size="xs" onClick={() => handleMoveRow(rowIndex, 'up')} disabled={rowIndex === 0}>
-                          <IconArrowUp size={12} />
+                        <ActionIcon variant="subtle" size={isMobile ? 'md' : 'xs'} onClick={() => handleMoveRow(rowIndex, 'up')} disabled={rowIndex === 0}>
+                          <IconArrowUp size={14} />
                         </ActionIcon>
-                        <ActionIcon variant="subtle" size="xs" onClick={() => handleMoveRow(rowIndex, 'down')} disabled={rowIndex === rows.length - 1}>
-                          <IconArrowDown size={12} />
+                        <ActionIcon variant="subtle" size={isMobile ? 'md' : 'xs'} onClick={() => handleMoveRow(rowIndex, 'down')} disabled={rowIndex === rows.length - 1}>
+                          <IconArrowDown size={14} />
                         </ActionIcon>
-                        <ActionIcon variant="subtle" color="red" size="xs" onClick={() => handleRemoveRow(rowIndex)}>
+                        <ActionIcon variant="subtle" color="red" size={isMobile ? 'md' : 'xs'} onClick={() => handleRemoveRow(rowIndex)}>
                           <IconTrash size={14} />
                         </ActionIcon>
                       </Group>
@@ -369,7 +371,7 @@ const ViewFormPage: React.FC<ViewFormPageProps> = ({ viewId }) => {
           </Paper>
 
           {/* Action Buttons Footer */}
-          <Group justify="flex-end" mt="md" gap="sm">
+          <Group justify="flex-end" mt="md" gap="sm" className="mobile-modal-footer">
             <Button variant="default" onClick={() => window.location.hash = '#/views'} size="sm">
               Cancelar
             </Button>

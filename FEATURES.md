@@ -1,3 +1,33 @@
+## Checklist de Atrasados (`/#/late-checklist`): Acompanhamento de Contatos para Recuperar Contratos Late1–Late3
+
+Lista de trabalho para consultores e gestores contatarem contratos em `Late1`, `Late2` ou `Late3` e tentarem retorná-los ao estado `Active`, substituindo o uso de planilhas baixadas. Protegida pela feature flag global `late_checklist` (desligada por padrão; SuperAdmin sempre tem acesso).
+
+### Comportamento e Regras
+- **Ciclo de atraso (item do checklist)**: cada vez que um contrato entra em Late1/Late2/Late3 vindo de outro estado, abre-se um novo item. Mudanças entre níveis Late mantêm o mesmo item (apenas atualizam o nível). Voltar a `Active` fecha o item como `Recuperado`; ir para `Defaulted` ou `Desistente` fecha como `Perdido`. Um contrato pode ter vários itens ao longo do tempo.
+- **Atrasos e histórico**: cada contrato em `Late1`–`Late3` exibe o estado em português (`Atrasado 1`–`3`) com as mesmas cores de `/#/contracts`, os dias em atraso e, ao clicar no número do contrato ou cliente, abre o painel com o histórico completo de contatos e quantas vezes/meses o contrato atrasou no último ano.
+- **Reset mensal da situação**: a coluna `Situação` considera apenas as tentativas do mês corrente (reiniciando a cada virada de mês), enquanto o histórico completo de tentativas permanece visível no painel do contrato.
+- **Menu e abas**: acessível via `Ferramentas` → `Checklist de Atrasados` (selecionado automaticamente ao abrir `Ferramentas`). Para gestores (`admin`/`superadmin`), exibe duas abas (`Lista de Itens` e `Resumo`); no celular, a tabela exibe apenas Contrato, Cliente, Estado e Atraso, com ações e detalhes no modal ao clicar no contrato/cliente.
+- **Histórico de status**: nova tabela `ContractStatusHistories` registra toda transição de status. A captura é centralizada em `AppDbContext.SaveChangesAsync`, cobrindo API, importações e demais fluxos. (Atualizações em massa via `ExecuteUpdate` não passam por esse hook.)
+- **Tentativas de contato**: por item, múltiplas tentativas com resultado (`Contato efetuado` / `Não responde`), canal (`WhatsApp` / `Chamada` / `E-mail`), data/hora automática, usuário e observação opcional.
+- **Funil / situação do item**: `Sem contato` (nenhuma tentativa) → `Não respondeu` (tentativas sem sucesso, precisa recontatar) → `Contato efetuado` (ao menos um contato efetuado).
+- **Visibilidade**:
+  - Consultor (`user`): contratos em que é o vendedor (`UserInternalId`) ou itens em que foi atribuído como responsável.
+  - Gestor (`admin`): contratos dele e dos subordinados diretos (`ParentUserId`, primeiro nível) e itens atribuídos a eles.
+  - SuperAdmin: todos os itens.
+- **Atribuição de responsáveis (por item)**: gestor define vários responsáveis por item e pode adicionar/remover/editar a qualquer momento. Admin só atribui a si mesmo ou a subordinados diretos; SuperAdmin atribui a qualquer usuário ativo. Itens encerrados não aceitam novas atribuições nem contatos.
+- **Estatísticas por consultor (Admin/SuperAdmin)**: no período (padrão: mês atual, itens cujo ciclo esteve aberto no período): atrasados, contatados (%), efetuados (% dos contatados), não responderam (% dos contatados), sem contato, recuperados (%) e linha de total. Cada item conta para o vendedor do contrato e para cada responsável atribuído.
+- **Fora do escopo (por ora)**: telefone/e-mail do cliente (virão da importação) e exportação.
+
+### Arquivos Modificados / Criados
+- `SalesApp.Api/Models/LateChecklist.cs`, `Migrations/*_AddLateChecklist*`: entidades `ContractStatusHistory`, `LateChecklistItem`, `LateChecklistAssignment`, `LateChecklistContactAttempt`; migration com backfill dos contratos já atrasados e criação da flag `late_checklist`.
+- `SalesApp.Api/Data/AppDbContext.cs`: mapeamentos e hook `TrackContractStatusChangesAsync`.
+- `SalesApp.Api/Services/LateChecklistTransitions.cs`, `LateChecklistRules.cs`: regras puras (transições, dias, situação, escopo, estatísticas).
+- `SalesApp.Api/Services/ILateChecklistService.cs`, `LateChecklistService.cs`, `Controllers/LateChecklistController.cs`, `DTOs/LateChecklistDtos.cs`: API `GET /api/late-checklist`, `POST /{id}/attempts`, `PUT /{id}/assignments`, `GET /assignable-users`, `GET /stats`.
+- `client/sales-dash/src/components/LateChecklistPage.tsx`, `services/lateChecklistService.ts`, `App.tsx`, `components/Menu.tsx`, `constants/featureFlags.ts`: página, rota, menu e flag.
+- `SalesApp.Tests/LateChecklistTests.cs`, `client/sales-dash/src/components/LateChecklistPage.test.tsx`: testes.
+
+---
+
 ## Exportação de Contratos (`/#/contracts`): Paridade Completa de Filtros, Ordenação Determinística e AutoFilter no XLSX
 
 Garante que a exportação em planilha `.xlsx` na tela `#/contracts` aplique rigorosamente todos os filtros ativos na listagem (incluindo Status do Contrato, Segmento e Cliente), retorne os mesmos contratos na mesma ordem determinística exibida na tabela e habilite AutoFilter nativo do Excel em cada aba gerada.

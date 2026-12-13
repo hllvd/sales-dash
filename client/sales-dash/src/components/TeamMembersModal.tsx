@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   Modal, Title, Text, Group, Badge, ActionIcon, TextInput,
-  Loader, Stack, Divider, Tooltip, ScrollArea, Popover, Select
+  Loader, Stack, Divider, Tooltip, ScrollArea, Popover, Select, SimpleGrid
 } from '@mantine/core';
+import { useResponsive } from '../hooks/useResponsive';
 import { notifications } from '@mantine/notifications';
 import {
   IconSearch, IconCrown, IconUserPlus, IconUserMinus,
@@ -332,6 +333,7 @@ const TeamMembersModal: React.FC<Props> = ({
   onClose,
   onTeamChanged,
 }) => {
+  const { isMobile } = useResponsive();
   const { invalidateTeams, invalidateAllUsers } = useReferenceData();
   const [team, setTeam] = useState<Team>(initialTeam);
   const [leftSearch, setLeftSearch] = useState('');
@@ -516,11 +518,12 @@ const TeamMembersModal: React.FC<Props> = ({
     <Modal
       opened
       onClose={onClose}
+      fullScreen={isMobile}
       size="75%"
       title={
-        <Group gap="sm">
+        <Group gap="sm" wrap="wrap">
           <IconUsers size={22} color="#228be6" />
-          <Title order={3} style={{ color: '#1c1c1e', fontWeight: 700 }}>
+          <Title order={3} style={{ color: '#1c1c1e', fontWeight: 700, fontSize: isMobile ? '1.05rem' : undefined }}>
             Gerenciar Membros — {team.name.toUpperCase()}
           </Title>
           {team.owner && (
@@ -534,16 +537,16 @@ const TeamMembersModal: React.FC<Props> = ({
         header: {
           backgroundColor: '#ffffff',
           borderBottom: '1px solid #e9ecef',
-          padding: '20px 28px',
+          padding: isMobile ? '14px 16px' : '20px 28px',
         },
         body: {
           backgroundColor: '#f8f9fa',
-          padding: '24px 28px',
+          padding: isMobile ? '14px 16px' : '24px 28px',
         },
         content: {
           backgroundColor: '#f8f9fa',
-          borderRadius: '12px',
-          boxShadow: '0 20px 60px rgba(0,0,0,0.15)',
+          borderRadius: isMobile ? 0 : '12px',
+          boxShadow: isMobile ? 'none' : '0 20px 60px rgba(0,0,0,0.15)',
         },
         close: {
           color: '#495057',
@@ -554,12 +557,12 @@ const TeamMembersModal: React.FC<Props> = ({
       <div style={{
         marginBottom: '20px',
         backgroundColor: '#ffffff',
-        padding: '16px 20px',
+        padding: isMobile ? '12px' : '16px 20px',
         borderRadius: '8px',
         border: '1px solid #e9ecef',
         boxShadow: '0 1px 3px rgba(0,0,0,0.02)'
       }}>
-        <Group grow align="flex-start">
+        <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
           <TextInput
             label="Nome da Equipe"
             placeholder="Digite o nome da equipe..."
@@ -617,7 +620,7 @@ const TeamMembersModal: React.FC<Props> = ({
               }
             }}
           />
-        </Group>
+        </SimpleGrid>
       </div>
 
       <div className="tmc-layout">
@@ -656,7 +659,7 @@ const TeamMembersModal: React.FC<Props> = ({
           </ScrollArea>
         </div>
 
-        <Divider orientation="vertical" style={{ borderColor: '#dee2e6' }} />
+        <Divider orientation={isMobile ? 'horizontal' : 'vertical'} style={{ borderColor: '#dee2e6' }} />
 
         {/* ── Right: Team Members ── */}
         <div className="tmc-column tmc-column--right">

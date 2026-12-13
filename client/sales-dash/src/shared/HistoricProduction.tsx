@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { LineChart } from '@mantine/charts';
 import { getHistoricProduction, HistoricProductionResponse } from '../services/contractService';
+import { useResponsive } from '../hooks/useResponsive';
 import './HistoricProduction.css';
 
 interface HistoricProductionProps {
@@ -11,6 +12,7 @@ interface HistoricProductionProps {
 }
 
 const HistoricProduction: React.FC<HistoricProductionProps> = ({ startDate, endDate, userId, showUnassigned }) => {
+  const { isMobile } = useResponsive();
   const [data, setData] = useState<HistoricProductionResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -112,12 +114,14 @@ const HistoricProduction: React.FC<HistoricProductionProps> = ({ startDate, endD
 
       <div className="historic-production-chart">
         <LineChart
-          h={300}
+          h={isMobile ? 220 : 300}
           data={chartData}
           dataKey="month"
           series={[{ name: 'producao', color: 'indigo.6' }]}
           curveType="linear"
           connectNulls
+          xAxisProps={isMobile ? { interval: 'preserveStartEnd', tick: { fontSize: 11 } } : undefined}
+          yAxisProps={isMobile ? { width: 56, tick: { fontSize: 11 } } : undefined}
           valueFormatter={(value) => formatAbbreviated(value)}
         />
       </div>
