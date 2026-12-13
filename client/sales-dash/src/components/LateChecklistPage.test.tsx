@@ -58,10 +58,12 @@ describe('LateChecklistPage', () => {
     fireEvent.click(within(table).getByRole('button', { name: 'C-100' }));
     expect(await screen.findByText(/Atrasou 2 vezes no último ano \(3 meses\)/)).toBeInTheDocument();
 
-    // Radio selection persists in localStorage across renders
+    // Resultado has no default and is required; Canal persists in localStorage
+    const submitBtn = screen.getByRole('button', { name: 'Registrar contato' });
+    expect(submitBtn).toBeDisabled();
     fireEvent.click(screen.getByRole('radio', { name: 'Não responde' }));
+    expect(submitBtn).not.toBeDisabled();
     fireEvent.click(screen.getByRole('radio', { name: 'Chamada' }));
-    expect(localStorage.getItem('late_checklist_last_result')).toBe('NoResponse');
     expect(localStorage.getItem('late_checklist_last_channel')).toBe('Call');
   });
 

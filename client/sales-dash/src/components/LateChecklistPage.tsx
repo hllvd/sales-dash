@@ -64,7 +64,6 @@ interface ContactModalProps {
   onOpenAssign: (item: LateChecklistItem) => void;
 }
 
-const LAST_RESULT_KEY = 'late_checklist_last_result';
 const LAST_CHANNEL_KEY = 'late_checklist_last_channel';
 
 function readStoredOption<T extends string>(key: string, valid: readonly T[], fallback: T): T {
@@ -86,9 +85,7 @@ function writeStoredOption(key: string, value: string): void {
 
 const ContactModal: React.FC<ContactModalProps> = ({ item, isManager, onClose, onSaved, onOpenAssign }) => {
   const { isMobile } = useResponsive();
-  const [result, setResult] = useState<ContactResult>(() =>
-    readStoredOption(LAST_RESULT_KEY, ['Effective', 'NoResponse'] as const, 'Effective')
-  );
+  const [result, setResult] = useState<ContactResult | ''>('');
   const [channel, setChannel] = useState<ContactChannel>(() =>
     readStoredOption(LAST_CHANNEL_KEY, ['WhatsApp', 'Call', 'Email'] as const, 'WhatsApp')
   );
@@ -96,13 +93,12 @@ const ContactModal: React.FC<ContactModalProps> = ({ item, isManager, onClose, o
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
+    setResult('');
     setNotes('');
   }, [item?.id]);
 
   const handleResultChange = (value: string) => {
-    const next = value as ContactResult;
-    setResult(next);
-    writeStoredOption(LAST_RESULT_KEY, next);
+    setResult(value as ContactResult);
   };
 
   const handleChannelChange = (value: string) => {
@@ -112,7 +108,7 @@ const ContactModal: React.FC<ContactModalProps> = ({ item, isManager, onClose, o
   };
 
   const save = async () => {
-    if (!item) return;
+    if (!item || !result) return;
     setSaving(true);
     try {
       const updated = await lateChecklistService.addAttempt(item.id, {
@@ -121,6 +117,7 @@ const ContactModal: React.FC<ContactModalProps> = ({ item, isManager, onClose, o
         notes: notes.trim() || undefined,
       });
       notifications.show({ color: 'green', message: 'Contato registrado.' });
+      setResult('');
       setNotes('');
       onSaved(updated);
     } catch (e) {
@@ -164,7 +161,7 @@ const ContactModal: React.FC<ContactModalProps> = ({ item, isManager, onClose, o
           {item.outcome === 'Open' && (
             <Paper withBorder p="sm" radius="sm" data-testid="attempt-form">
               <Stack gap="sm">
-                <Radio.Group label="Resultado" value={result} onChange={handleResultChange}>
+                <Radio.Group label="Resultado" withAsterisk value={result} onChange={handleResultChange}>
                   <Group mt={6} gap="lg" wrap="wrap">
                     {Object.entries(RESULT_LABELS).map(([value, label]) => (
                       <Radio key={value} value={value} label={label} />
@@ -180,7 +177,7 @@ const ContactModal: React.FC<ContactModalProps> = ({ item, isManager, onClose, o
                 </Radio.Group>
                 <Textarea label="Observação" value={notes} onChange={(e) => setNotes(e.currentTarget.value)} maxLength={1000} autosize minRows={2} />
                 <Group justify="flex-end">
-                  <Button onClick={save} loading={saving} fullWidth={isMobile}>Registrar contato</Button>
+                  <Button onClick={save} loading={saving} disabled={!result} fullWidth={isMobile}>Registrar contato</Button>
                 </Group>
               </Stack>
             </Paper>
