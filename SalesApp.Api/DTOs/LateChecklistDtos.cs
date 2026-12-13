@@ -53,6 +53,7 @@ namespace SalesApp.DTOs
         public string? Level { get; set; }
         public string? Outcome { get; set; } = "Open";
         public string? Situation { get; set; }
+        public string? UserLink { get; set; }
         public Guid? UserId { get; set; }
         public string? Search { get; set; }
         public int Page { get; set; } = 1;

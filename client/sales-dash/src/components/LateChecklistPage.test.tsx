@@ -58,6 +58,9 @@ describe('LateChecklistPage', () => {
     expect(screen.queryByRole('button', { name: 'Responsáveis' })).not.toBeInTheDocument();
     expect(svc.lateChecklistService.getStats).not.toHaveBeenCalled();
 
+    expect(screen.getByRole('textbox', { name: 'Vínculo de Usuário' })).toHaveValue('Vinculados');
+    expect(svc.lateChecklistService.getItems).toHaveBeenCalledWith(expect.objectContaining({ userLink: 'assigned', outcome: 'Open' }));
+
     fireEvent.click(within(table).getByRole('button', { name: 'C-100' }));
     expect(await screen.findByText(/Atrasou 2 vezes no último ano \(3 meses\)/)).toBeInTheDocument();
     expect(screen.getByText('(11) 99999-1234')).toBeInTheDocument();

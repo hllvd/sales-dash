@@ -328,7 +328,7 @@ const LateChecklistPage: React.FC = () => {
   const [pageSize, setPageSize] = useState(25);
   const [level, setLevel] = useState<string | null>(null);
   const [situation, setSituation] = useState<string | null>(null);
-  const [outcome, setOutcome] = useState<string | null>('Open');
+  const [userLink, setUserLink] = useState<string>('assigned');
   const [userId, setUserId] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [contactItem, setContactItem] = useState<LateChecklistItem | null>(null);
@@ -342,7 +342,8 @@ const LateChecklistPage: React.FC = () => {
         page, pageSize,
         level: level ?? undefined,
         situation: situation ?? undefined,
-        outcome: outcome ?? 'All',
+        outcome: 'Open',
+        userLink,
         userId: userId ?? undefined,
         search: search.trim() || undefined,
       });
@@ -354,7 +355,7 @@ const LateChecklistPage: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  }, [page, pageSize, level, situation, outcome, userId, search, isManager]);
+  }, [page, pageSize, level, situation, userLink, userId, search, isManager]);
 
   useEffect(() => {
     const handle = setTimeout(load, 300);
@@ -379,14 +380,14 @@ const LateChecklistPage: React.FC = () => {
     (search.trim() ? 1 : 0) +
     (level ? 1 : 0) +
     (situation ? 1 : 0) +
-    (outcome && outcome !== 'Open' ? 1 : 0) +
+    (userLink !== 'assigned' ? 1 : 0) +
     (userId ? 1 : 0);
 
   const handleClearFilters = () => {
     setSearch('');
     setLevel(null);
     setSituation(null);
-    setOutcome('Open');
+    setUserLink('assigned');
     setUserId(null);
     setPage(1);
   };
@@ -403,9 +404,15 @@ const LateChecklistPage: React.FC = () => {
             value={situation} onChange={resetPage(setSituation)} clearable placeholder="Todas"
           />
           <Select
-            label="Ciclo"
-            data={[{ value: 'Open', label: 'Em aberto' }, { value: 'Recovered', label: 'Recuperados' }, { value: 'Lost', label: 'Perdidos' }]}
-            value={outcome} onChange={resetPage(setOutcome)} clearable placeholder="Todos"
+            label="Vínculo de Usuário"
+            data={[
+              { value: 'all', label: 'Todos' },
+              { value: 'assigned', label: 'Vinculados' },
+              { value: 'unassigned', label: 'Não Vinculados' },
+            ]}
+            value={userLink}
+            onChange={(v) => resetPage(setUserLink)(v || 'assigned')}
+            allowDeselect={false}
           />
           {isManager && (
             <Select

@@ -209,13 +209,9 @@ test.describe('[TEAR 4] Late Contracts Checklist', () => {
     await expect(table.getByText(contractB)).toBeVisible({ timeout: 15000 });
     await expect(table.getByText(contractA)).not.toBeVisible();
 
-    // Filter Ciclo = Recuperados
-    await page.getByRole('textbox', { name: 'Ciclo' }).click();
-    await page.getByRole('option', { name: 'Recuperados' }).click();
-
-    const rowA = table.locator('tr', { hasText: contractA });
-    await expect(rowA).toBeVisible({ timeout: 15000 });
-    await expect(rowA).toContainText('Recuperado');
+    // Recovered contract leaves open list and counts as 1 Recuperado in Resumo tab
+    await page.getByRole('tab', { name: 'Resumo' }).click();
+    await expect(page.getByTestId('late-stats')).toContainText('1 (50%)', { timeout: 10000 });
   });
 
   test('Consultor import saves encrypted customer details and displays them in checklist modal', async ({ page }) => {
@@ -254,6 +250,8 @@ test.describe('[TEAR 4] Late Contracts Checklist', () => {
     await page.click('button:has-text("Fechar")');
 
     await page.goto('/#/late-checklist');
+    await page.getByRole('textbox', { name: 'Vínculo de Usuário' }).click();
+    await page.getByRole('option', { name: 'Todos' }).click();
     await page.getByRole('textbox', { name: 'Buscar' }).fill(importedContract);
     const table = page.getByTestId('late-items');
     const rowImported = table.locator('tr', { hasText: importedContract });

@@ -129,6 +129,16 @@ namespace SalesApp.Services
                 };
             }
 
+            if (!string.IsNullOrWhiteSpace(f.UserLink))
+            {
+                q = f.UserLink.ToLowerInvariant() switch
+                {
+                    "assigned" => q.Where(i => i.Contract.UserInternalId.HasValue || i.Assignments.Any()),
+                    "unassigned" => q.Where(i => !i.Contract.UserInternalId.HasValue && !i.Assignments.Any()),
+                    _ => q
+                };
+            }
+
             if (f.UserId.HasValue)
             {
                 var target = users.FirstOrDefault(u => u.Id == f.UserId.Value);

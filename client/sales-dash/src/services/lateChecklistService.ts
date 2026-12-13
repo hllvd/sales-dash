@@ -61,6 +61,7 @@ export interface LateChecklistQuery {
   level?: string;
   outcome?: string;
   situation?: string;
+  userLink?: string;
   userId?: string;
   search?: string;
   page: number;
