@@ -162,28 +162,28 @@ const ContactModal: React.FC<ContactModalProps> = ({ item, isManager, onClose, o
           </Paper>
 
           {item.outcome === 'Open' && (
-            <Stack gap="sm" data-testid="attempt-form">
-              <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
+            <Paper withBorder p="sm" radius="sm" data-testid="attempt-form">
+              <Stack gap="sm">
                 <Radio.Group label="Resultado" value={result} onChange={handleResultChange}>
-                  <Group mt={6} gap="md" wrap="wrap">
+                  <Group mt={6} gap="lg" wrap="wrap">
                     {Object.entries(RESULT_LABELS).map(([value, label]) => (
                       <Radio key={value} value={value} label={label} />
                     ))}
                   </Group>
                 </Radio.Group>
                 <Radio.Group label="Canal" value={channel} onChange={handleChannelChange}>
-                  <Group mt={6} gap="md" wrap="wrap">
+                  <Group mt={6} gap="lg" wrap="wrap">
                     {Object.entries(CHANNEL_LABELS).map(([value, label]) => (
                       <Radio key={value} value={value} label={label} />
                     ))}
                   </Group>
                 </Radio.Group>
-              </SimpleGrid>
-              <Textarea label="Observação" value={notes} onChange={(e) => setNotes(e.currentTarget.value)} maxLength={1000} autosize minRows={2} />
-              <Group justify="flex-end">
-                <Button onClick={save} loading={saving} fullWidth={isMobile}>Registrar contato</Button>
-              </Group>
-            </Stack>
+                <Textarea label="Observação" value={notes} onChange={(e) => setNotes(e.currentTarget.value)} maxLength={1000} autosize minRows={2} />
+                <Group justify="flex-end">
+                  <Button onClick={save} loading={saving} fullWidth={isMobile}>Registrar contato</Button>
+                </Group>
+              </Stack>
+            </Paper>
           )}
           <Title order={5} style={{ color: '#1c1c1e' }}>Histórico de contatos</Title>
           {item.attempts.length === 0 ? (
