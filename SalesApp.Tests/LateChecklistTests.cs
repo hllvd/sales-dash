@@ -372,5 +372,19 @@ namespace SalesApp.Tests
             dto.LateCountLastYear.Should().Be(1);
             dto.LateMonthsLastYear.Should().BeGreaterThanOrEqualTo(2);
         }
+
+        [Fact]
+        public async Task UserLinkFilter_SeparatesAssignedAndUnassignedItems()
+        {
+            AddContract("LINKED", _seller1, _late1Id);
+            AddContract("ORPHAN", null, _late1Id);
+
+            (await ListAsync(_superAdmin, new LateChecklistQuery { UserLink = "assigned" }))
+                .Select(i => i.ContractNumber).Should().BeEquivalentTo("LINKED");
+            (await ListAsync(_superAdmin, new LateChecklistQuery { UserLink = "unassigned" }))
+                .Select(i => i.ContractNumber).Should().BeEquivalentTo("ORPHAN");
+            (await ListAsync(_superAdmin, new LateChecklistQuery { UserLink = "all" }))
+                .Select(i => i.ContractNumber).Should().BeEquivalentTo("LINKED", "ORPHAN");
+        }
     }
 }

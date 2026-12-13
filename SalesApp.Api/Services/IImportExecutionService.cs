@@ -54,7 +54,8 @@ namespace SalesApp.Services
             bool allowAutoCreatePVs = false,
             bool updateMatriculaOnExisting = false,
             bool updateTotalAmountOnExisting = true,
-            bool updateStartDateOnExisting = false);
+            bool updateStartDateOnExisting = false,
+            bool captureCustomerDetails = false);
 
         Task<bool> UndoImportAsync(int importSessionId);
     }

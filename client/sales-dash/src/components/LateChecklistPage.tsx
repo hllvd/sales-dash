@@ -21,6 +21,9 @@ const SITUATION_COLORS = { NoContact: 'gray', NoResponse: 'orange', Effective: '
 const OUTCOME_LABELS = { Open: 'Em aberto', Recovered: 'Recuperado', Lost: 'Perdido' } as const;
 
 const formatDateTime = (iso: string) => new Date(iso).toLocaleString('pt-BR');
+const formatDateOnly = (iso?: string | null) => (iso ? new Date(iso).toLocaleDateString('pt-BR') : '—');
+const formatCurrency = (val?: number | null) =>
+  val != null ? val.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }) : '—';
 
 const formatLastYearSummary = (count: number, months: number) =>
   `Atrasou ${count} ${count === 1 ? 'vez' : 'vezes'} no último ano (${months} ${months === 1 ? 'mês' : 'meses'})`;
@@ -147,6 +150,32 @@ const ContactModal: React.FC<ContactModalProps> = ({ item, isManager, onClose, o
                 <Badge color={SITUATION_COLORS[item.situation]}>{SITUATION_LABELS[item.situation]}</Badge>
               </Group>
               <Text size="sm"><strong>Cliente:</strong> {item.customerName || '—'}</Text>
+              {item.customerDocument && <Text size="sm"><strong>CPF / CNPJ:</strong> {item.customerDocument}</Text>}
+              {item.customerPhone && (
+                <Text size="sm">
+                  <strong>Telefone:</strong>{' '}
+                  <Anchor href={`tel:${item.customerPhone.replace(/\D/g, '')}`}>{item.customerPhone}</Anchor>
+                </Text>
+              )}
+              {item.customerEmail && (
+                <Text size="sm">
+                  <strong>E-mail:</strong>{' '}
+                  <Anchor href={`mailto:${item.customerEmail}`}>{item.customerEmail}</Anchor>
+                </Text>
+              )}
+              {(item.customerCity || item.customerState) && (
+                <Text size="sm">
+                  <strong>Cidade / Estado:</strong> {[item.customerCity, item.customerState].filter(Boolean).join(' - ')}
+                </Text>
+              )}
+              {(item.paidInstallments != null || item.installmentAmount != null || item.nextDueDate || item.lastPaymentDate) && (
+                <Group gap="md" wrap="wrap">
+                  {item.paidInstallments != null && <Text size="sm"><strong>Parcelas pagas:</strong> {item.paidInstallments}</Text>}
+                  {item.installmentAmount != null && <Text size="sm"><strong>Valor parcela:</strong> {formatCurrency(item.installmentAmount)}</Text>}
+                  {item.nextDueDate && <Text size="sm"><strong>Próx. vencimento:</strong> {formatDateOnly(item.nextDueDate)}</Text>}
+                  {item.lastPaymentDate && <Text size="sm"><strong>Últ. pagamento:</strong> {formatDateOnly(item.lastPaymentDate)}</Text>}
+                </Group>
+              )}
               <Text size="sm"><strong>Vendedor:</strong> {item.sellerName || '—'}</Text>
               <Text size="sm"><strong>Responsáveis:</strong> {item.responsibles.map((r) => r.name).join(', ') || '—'}</Text>
               <Text size="sm" fw={500} c="red.7">{formatLastYearSummary(item.lateCountLastYear, item.lateMonthsLastYear)}</Text>
@@ -299,7 +328,7 @@ const LateChecklistPage: React.FC = () => {
   const [pageSize, setPageSize] = useState(25);
   const [level, setLevel] = useState<string | null>(null);
   const [situation, setSituation] = useState<string | null>(null);
-  const [outcome, setOutcome] = useState<string | null>('Open');
+  const [userLink, setUserLink] = useState<string>('assigned');
   const [userId, setUserId] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [contactItem, setContactItem] = useState<LateChecklistItem | null>(null);
@@ -313,7 +342,8 @@ const LateChecklistPage: React.FC = () => {
         page, pageSize,
         level: level ?? undefined,
         situation: situation ?? undefined,
-        outcome: outcome ?? 'All',
+        outcome: 'Open',
+        userLink,
         userId: userId ?? undefined,
         search: search.trim() || undefined,
       });
@@ -325,7 +355,7 @@ const LateChecklistPage: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  }, [page, pageSize, level, situation, outcome, userId, search, isManager]);
+  }, [page, pageSize, level, situation, userLink, userId, search, isManager]);
 
   useEffect(() => {
     const handle = setTimeout(load, 300);
@@ -350,14 +380,14 @@ const LateChecklistPage: React.FC = () => {
     (search.trim() ? 1 : 0) +
     (level ? 1 : 0) +
     (situation ? 1 : 0) +
-    (outcome && outcome !== 'Open' ? 1 : 0) +
+    (userLink !== 'assigned' ? 1 : 0) +
     (userId ? 1 : 0);
 
   const handleClearFilters = () => {
     setSearch('');
     setLevel(null);
     setSituation(null);
-    setOutcome('Open');
+    setUserLink('assigned');
     setUserId(null);
     setPage(1);
   };
@@ -374,9 +404,15 @@ const LateChecklistPage: React.FC = () => {
             value={situation} onChange={resetPage(setSituation)} clearable placeholder="Todas"
           />
           <Select
-            label="Ciclo"
-            data={[{ value: 'Open', label: 'Em aberto' }, { value: 'Recovered', label: 'Recuperados' }, { value: 'Lost', label: 'Perdidos' }]}
-            value={outcome} onChange={resetPage(setOutcome)} clearable placeholder="Todos"
+            label="Vínculo de Usuário"
+            data={[
+              { value: 'all', label: 'Todos' },
+              { value: 'assigned', label: 'Vinculados' },
+              { value: 'unassigned', label: 'Não Vinculados' },
+            ]}
+            value={userLink}
+            onChange={(v) => resetPage(setUserLink)(v || 'assigned')}
+            allowDeselect={false}
           />
           {isManager && (
             <Select

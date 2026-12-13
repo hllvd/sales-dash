@@ -28,6 +28,15 @@ export interface LateChecklistItem {
   contractId: number;
   contractNumber: string;
   customerName?: string | null;
+  customerEmail?: string | null;
+  customerPhone?: string | null;
+  customerDocument?: string | null;
+  customerCity?: string | null;
+  customerState?: string | null;
+  paidInstallments?: number | null;
+  nextDueDate?: string | null;
+  installmentAmount?: number | null;
+  lastPaymentDate?: string | null;
   sellerName?: string | null;
   lateLevel: string;
   openedAt: string;
@@ -52,6 +61,7 @@ export interface LateChecklistQuery {
   level?: string;
   outcome?: string;
   situation?: string;
+  userLink?: string;
   userId?: string;
   search?: string;
   page: number;

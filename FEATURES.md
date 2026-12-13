@@ -16,7 +16,8 @@ Lista de trabalho para consultores e gestores contatarem contratos em `Late1`, `
   - SuperAdmin: todos os itens.
 - **Atribuição de responsáveis (por item)**: gestor define vários responsáveis por item e pode adicionar/remover/editar a qualquer momento. Admin só atribui a si mesmo ou a subordinados diretos; SuperAdmin atribui a qualquer usuário ativo. Itens encerrados não aceitam novas atribuições nem contatos.
 - **Estatísticas por consultor (Admin/SuperAdmin)**: no período (padrão: mês atual, itens cujo ciclo esteve aberto no período): atrasados, contatados (%), efetuados (% dos contatados), não responderam (% dos contatados), sem contato, recuperados (%) e linha de total. Cada item conta para o vendedor do contrato e para cada responsável atribuído.
-- **Fora do escopo (por ora)**: telefone/e-mail do cliente (virão da importação) e exportação.
+- **Fora do escopo (por ora)**: exportação.
+- **Dados do cliente e parcelas (planilha do Consultor)**: nova tabela `Customers` vinculada a `Contract.CustomerId`, populada exclusivamente nas importações do template `consultorDashboard`. Apenas `CustomerName` (`Consorciado`) é obrigatório; `CPF / CNPJ Cons.`, `e-mail` e `ddd` + `Telefone` são armazenados criptografados (`CustomerDataProtector` com AES-256-GCM via `SCRAPER_ENCRYPTION_KEY`/`CUSTOMER_ENCRYPTION_KEY` e fallback DataProtection), enquanto `Cidade`, `Estado` e os dados de parcela no contrato (`Quant.Parcelas Pagas`, `Data Proximo Vencimento`, `Valor da Parcela`, `Últ.Pagto Parcela`) ficam em texto/numérico normal. Campos descriptografados são exibidos no painel do contrato em `#/late-checklist`.
 
 ### Arquivos Modificados / Criados
 - `SalesApp.Api/Models/LateChecklist.cs`, `Migrations/*_AddLateChecklist*`: entidades `ContractStatusHistory`, `LateChecklistItem`, `LateChecklistAssignment`, `LateChecklistContactAttempt`; migration com backfill dos contratos já atrasados e criação da flag `late_checklist`.

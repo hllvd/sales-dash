@@ -26,6 +26,15 @@ namespace SalesApp.DTOs
         public int ContractId { get; set; }
         public string ContractNumber { get; set; } = string.Empty;
         public string? CustomerName { get; set; }
+        public string? CustomerEmail { get; set; }
+        public string? CustomerPhone { get; set; }
+        public string? CustomerDocument { get; set; }
+        public string? CustomerCity { get; set; }
+        public string? CustomerState { get; set; }
+        public int? PaidInstallments { get; set; }
+        public DateTime? NextDueDate { get; set; }
+        public decimal? InstallmentAmount { get; set; }
+        public DateTime? LastPaymentDate { get; set; }
         public string? SellerName { get; set; }
         public string LateLevel { get; set; } = string.Empty;
         public DateTime OpenedAt { get; set; }
@@ -44,6 +53,7 @@ namespace SalesApp.DTOs
         public string? Level { get; set; }
         public string? Outcome { get; set; } = "Open";
         public string? Situation { get; set; }
+        public string? UserLink { get; set; }
         public Guid? UserId { get; set; }
         public string? Search { get; set; }
         public int Page { get; set; } = 1;

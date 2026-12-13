@@ -23,6 +23,7 @@ namespace SalesApp.Services
         private readonly IContractStatusService _statusService;
         private readonly IImportErrorService _errorService;
         private readonly IPendingClaimService _pendingClaimService;
+        private readonly ICustomerDataProtector? _customerDataProtector;
 
         public ImportExecutionService(
             IContractRepository contractRepository,
@@ -38,7 +39,8 @@ namespace SalesApp.Services
             IContractStatusMapper statusMapper,
             IContractStatusService statusService,
             IImportErrorService errorService,
-            IPendingClaimService pendingClaimService)
+            IPendingClaimService pendingClaimService,
+            ICustomerDataProtector? customerDataProtector = null)
         {
             _contractRepository = contractRepository;
             _groupRepository = groupRepository;
@@ -54,6 +56,7 @@ namespace SalesApp.Services
             _statusService = statusService;
             _errorService = errorService;
             _pendingClaimService = pendingClaimService;
+            _customerDataProtector = customerDataProtector;
         }
 
         public async Task<ImportResult> ExecuteContractImportAsync(
@@ -1372,7 +1375,8 @@ namespace SalesApp.Services
             bool allowAutoCreatePVs = false,
             bool updateMatriculaOnExisting = false,
             bool updateTotalAmountOnExisting = true,
-            bool updateStartDateOnExisting = false)
+            bool updateStartDateOnExisting = false,
+            bool captureCustomerDetails = false)
         {
             var result = new ImportResult();
             result.TotalRows = rows.Count;
@@ -1422,6 +1426,22 @@ namespace SalesApp.Services
             var failedTotalAmountUpdateContracts = new List<string>();
             var newContractsMap = new Dictionary<string, Contract>(StringComparer.OrdinalIgnoreCase);
 
+            var customerCache = new Dictionary<int, Customer>();
+            if (captureCustomerDetails)
+            {
+                var customerIds = existingMap.Values
+                    .Where(c => c.CustomerId.HasValue)
+                    .Select(c => c.CustomerId!.Value)
+                    .Distinct()
+                    .ToList();
+                if (customerIds.Any())
+                {
+                    customerCache = await _context.Customers
+                        .Where(cu => customerIds.Contains(cu.Id))
+                        .ToDictionaryAsync(cu => cu.Id);
+                }
+            }
+
             for (int i = 0; i < rows.Count; i++)
             {
                 try
@@ -1460,7 +1480,9 @@ namespace SalesApp.Services
                         updateStartDateOnExisting: updateStartDateOnExisting,
                         onSkippedNewContract: cn => skippedNewContracts.Add(cn),
                         onFailedTotalAmountUpdate: cn => failedTotalAmountUpdateContracts.Add(cn),
-                        matriculaOwnerCache: matriculaOwnerCache);
+                        matriculaOwnerCache: matriculaOwnerCache,
+                        captureCustomerDetails: captureCustomerDetails,
+                        customerCache: customerCache);
 
                     if (contract != null)
                     {
@@ -1601,7 +1623,9 @@ namespace SalesApp.Services
             bool updateStartDateOnExisting = false,
             Action<string>? onSkippedNewContract = null,
             Action<string>? onFailedTotalAmountUpdate = null,
-            Dictionary<int, UserMatricula?>? matriculaOwnerCache = null)
+            Dictionary<int, UserMatricula?>? matriculaOwnerCache = null,
+            bool captureCustomerDetails = false,
+            Dictionary<int, Customer>? customerCache = null)
         {
             // Extract raw Cota value (composed string e.g. '012171;1276;0;JULIO FERNANDO BALANDIUK;1100708611')
             var cotaValue = GetFieldValue(row, reverseMappings, "Cota");
@@ -2079,6 +2103,11 @@ namespace SalesApp.Services
 
                 if (quota.HasValue) contract.Quota = quota;
 
+                if (captureCustomerDetails)
+                {
+                    ApplyConsultorCustomerAndBilling(contract, row, reverseMappings, paidInstallments, customerName, customerCache);
+                }
+
                 return contract;
             }
 
@@ -2107,7 +2136,106 @@ namespace SalesApp.Services
                 contract.MatriculaId = matriculaId;
             }
 
+            if (captureCustomerDetails)
+            {
+                ApplyConsultorCustomerAndBilling(contract, row, reverseMappings, paidInstallments, customerName, customerCache);
+            }
+
             return contract;
+        }
+
+        private void ApplyConsultorCustomerAndBilling(
+            Contract contract,
+            Dictionary<string, string> row,
+            Dictionary<string, List<string>> reverseMappings,
+            int? paidInstallments,
+            string? customerName,
+            Dictionary<int, Customer>? customerCache)
+        {
+            if (paidInstallments.HasValue)
+                contract.PaidInstallments = paidInstallments.Value;
+
+            var nextDueRaw = GetRawFieldValue(row, reverseMappings, "NextDueDate", "Data Proximo Vencimento", "2 Rel Carteira.Data Proximo Vencimento");
+            if (TryParseFlexibleDate(nextDueRaw, out var nextDueDate))
+                contract.NextDueDate = nextDueDate;
+
+            var lastPayRaw = GetRawFieldValue(row, reverseMappings, "LastPaymentDate", "Últ.Pagto Parcela", "2 Rel Carteira.Últ.Pagto Parcela");
+            if (TryParseFlexibleDate(lastPayRaw, out var lastPaymentDate))
+                contract.LastPaymentDate = lastPaymentDate;
+
+            var installmentRaw = GetRawFieldValue(row, reverseMappings, "InstallmentAmount", "Valor da Parcela", "Sum(2 Rel Carteira.Valor da Parcela)");
+            var installmentAmount = ParseNullableDecimal(installmentRaw);
+            if (installmentAmount.HasValue)
+                contract.InstallmentAmount = installmentAmount.Value;
+
+            // Customer record: Name is the only mandatory field; all others are optional.
+            var resolvedName = !string.IsNullOrWhiteSpace(customerName) ? customerName.Trim() : contract.CustomerName?.Trim();
+            if (string.IsNullOrWhiteSpace(resolvedName))
+                return;
+
+            Customer? customer = null;
+            if (contract.CustomerId.HasValue && customerCache != null)
+                customerCache.TryGetValue(contract.CustomerId.Value, out customer);
+            customer ??= contract.Customer;
+
+            var now = DateTime.UtcNow;
+            if (customer == null)
+            {
+                customer = new Customer
+                {
+                    Name = resolvedName,
+                    CreatedAt = now,
+                    UpdatedAt = now
+                };
+                contract.Customer = customer;
+            }
+            else
+            {
+                customer.Name = resolvedName;
+                customer.UpdatedAt = now;
+            }
+
+            var doc = GetRawFieldValue(row, reverseMappings, "CustomerDocument", "CPF / CNPJ Cons.", "2 Rel Carteira.CPF / CNPJ Cons.");
+            if (!string.IsNullOrWhiteSpace(doc))
+                customer.DocumentEncrypted = _customerDataProtector?.Protect(doc);
+
+            var email = GetRawFieldValue(row, reverseMappings, "CustomerEmail", "e-mail", "2 Rel Carteira.e-mail");
+            if (!string.IsNullOrWhiteSpace(email))
+                customer.EmailEncrypted = _customerDataProtector?.Protect(email);
+
+            var ddd = GetRawFieldValue(row, reverseMappings, "CustomerDdd", "ddd", "2 Rel Carteira.ddd");
+            var phone = GetRawFieldValue(row, reverseMappings, "CustomerPhone", "Telefone", "2 Rel Carteira.Telefone");
+            var combinedPhone = CustomerDataProtector.FormatPhoneWithDdd(ddd, phone);
+            if (!string.IsNullOrWhiteSpace(combinedPhone))
+                customer.PhoneEncrypted = _customerDataProtector?.Protect(combinedPhone);
+
+            var city = GetRawFieldValue(row, reverseMappings, "CustomerCity", "Cidade", "2 Rel Carteira.Cidade");
+            if (!string.IsNullOrWhiteSpace(city))
+                customer.City = city.Trim();
+
+            var state = GetRawFieldValue(row, reverseMappings, "CustomerState", "Estado", "2 Rel Carteira.Estado");
+            if (!string.IsNullOrWhiteSpace(state))
+                customer.State = state.Trim();
+        }
+
+        private static decimal? ParseNullableDecimal(string? raw)
+        {
+            if (string.IsNullOrWhiteSpace(raw)) return null;
+            var cleaned = raw.Trim().Replace("R$", "").Replace(" ", "");
+            if (cleaned.Contains(',') && cleaned.Contains('.'))
+            {
+                // pt-BR: 1.234,56 vs en-US: 1,234.56
+                cleaned = cleaned.LastIndexOf(',') > cleaned.LastIndexOf('.')
+                    ? cleaned.Replace(".", "").Replace(',', '.')
+                    : cleaned.Replace(",", "");
+            }
+            else if (cleaned.Contains(','))
+            {
+                cleaned = cleaned.Replace(',', '.');
+            }
+
+            return decimal.TryParse(cleaned, System.Globalization.NumberStyles.Number,
+                System.Globalization.CultureInfo.InvariantCulture, out var val) ? val : null;
         }
         
         /// <summary>
