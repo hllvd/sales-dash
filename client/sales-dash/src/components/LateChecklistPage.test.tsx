@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import { MantineProvider } from '@mantine/core';
 import LateChecklistPage from './LateChecklistPage';
@@ -16,6 +16,7 @@ jest.mock('../contexts/CurrentUserContext', () => ({
 const item: svc.LateChecklistItem = {
   id: 1, contractId: 10, contractNumber: 'C-100', customerName: 'Maria', sellerName: 'João',
   lateLevel: 'Late2', openedAt: '2026-12-08T10:00:00Z', daysLate: 3, outcome: 'Open', situation: 'NoResponse',
+  lateCountLastYear: 2, lateMonthsLastYear: 3,
   responsibles: [{ userId: 'u1', name: 'Ana' }],
   attempts: [{ id: 1, result: 'NoResponse', channel: 'WhatsApp', attemptedAt: '2026-12-09T10:00:00Z', userId: 'u1', userName: 'Ana', notes: 'sem retorno' }],
 };
@@ -33,24 +34,34 @@ describe('LateChecklistPage', () => {
     jest.spyOn(svc.lateChecklistService, 'getAssignableUsers').mockResolvedValue([{ userId: 'u1', name: 'Ana' }]);
   });
 
-  it('shows days late and situation for a consultant, without manager features', async () => {
+  it('shows Portuguese status, days late, and clicking contract opens detail modal with last-year summary', async () => {
     mockRole = 'user';
     renderPage();
 
     expect(await screen.findByText('Atrasado há 3 dias')).toBeInTheDocument();
-    expect(within(screen.getByTestId('late-items')).getByText('Não respondeu')).toBeInTheDocument();
-    expect(screen.queryByTestId('late-stats')).not.toBeInTheDocument();
+    const table = screen.getByTestId('late-items');
+    expect(within(table).getByText('Atrasado 2')).toBeInTheDocument();
+    expect(within(table).getByText('Não respondeu')).toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: 'Resumo' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Responsáveis' })).not.toBeInTheDocument();
     expect(svc.lateChecklistService.getStats).not.toHaveBeenCalled();
+
+    fireEvent.click(within(table).getByRole('button', { name: 'C-100' }));
+    expect(await screen.findByText(/Atrasou 2 vezes no último ano \(3 meses\)/)).toBeInTheDocument();
   });
 
-  it('shows stats and assignment action for managers', async () => {
+  it('shows Lista de Itens and Resumo tabs for managers', async () => {
     mockRole = 'admin';
     renderPage();
 
+    expect(await screen.findByRole('tab', { name: 'Lista de Itens' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Responsáveis' })).toBeInTheDocument();
+    const resumoTab = screen.getByRole('tab', { name: 'Resumo' });
+    expect(resumoTab).toBeInTheDocument();
+
+    fireEvent.click(resumoTab);
     await waitFor(() => expect(screen.getByTestId('late-stats')).toBeInTheDocument());
     expect(within(screen.getByTestId('late-stats')).getByText('Total')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Responsáveis' })).toBeInTheDocument();
   });
 });
 

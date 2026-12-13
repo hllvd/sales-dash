@@ -73,6 +73,9 @@ const Menu: React.FC<MenuProps> = ({ children }) => {
     window.location.hash === '#/batch-import' ||
     window.location.hash.startsWith('#/scrapes')
   );
+  const [ferramentasMenuOpened, setFerramentasMenuOpened] = useState(
+    window.location.hash === '#/late-checklist'
+  );
   const [careerPlanMenuOpened, setCareerPlanMenuOpened] = useState(
     window.location.hash.startsWith('#/career-plan')
   );
@@ -373,16 +376,32 @@ const Menu: React.FC<MenuProps> = ({ children }) => {
 
           {isFeatureEnabled(FEATURE_FLAGS.LATE_CHECKLIST) && (
             <NavLink
-              href="#/late-checklist"
-              label="Checklist de Atrasados"
-              leftSection={<IconClipboardList size={20} />}
-              active={isActive('#/late-checklist')}
-              variant="filled"
-              color="red"
-              styles={navLinkStyles('#/late-checklist')}
-              data-testid="nav-late-checklist"
-              onClick={() => { if (opened) close(); }}
-            />
+              label="Ferramentas"
+              leftSection={<IconTools size={20} />}
+              childrenOffset={28}
+              styles={navLinkStyles('')}
+              opened={ferramentasMenuOpened}
+              onChange={(next) => {
+                setFerramentasMenuOpened(next);
+                if (next) {
+                  window.location.hash = '#/late-checklist';
+                  if (opened) close();
+                }
+              }}
+              data-testid="nav-ferramentas"
+            >
+              <NavLink
+                href="#/late-checklist"
+                label="Checklist de Atrasados"
+                leftSection={<IconClipboardList size={16} />}
+                active={isActive('#/late-checklist')}
+                variant="filled"
+                color="red"
+                styles={navLinkStyles('#/late-checklist')}
+                data-testid="nav-late-checklist"
+                onClick={() => { if (opened) close(); }}
+              />
+            </NavLink>
           )}
 
           {hasPermission('requests:read') && (

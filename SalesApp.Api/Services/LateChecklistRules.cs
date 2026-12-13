@@ -19,6 +19,29 @@ namespace SalesApp.Services
     /// <summary>Pure rules for the late checklist (no I/O).</summary>
     public static class LateChecklistRules
     {
+        public static DateTime MonthStartUtc(DateTime nowUtc) =>
+            new(nowUtc.Year, nowUtc.Month, 1, 0, 0, 0, DateTimeKind.Utc);
+
+        /// <summary>Counts distinct calendar months a contract was late within the last 12 months.</summary>
+        public static int CountLateMonthsLastYear(IEnumerable<(DateTime OpenedAt, DateTime? ClosedAt)> cycles, DateTime nowUtc)
+        {
+            var windowStart = MonthStartUtc(nowUtc.AddMonths(-11));
+            var windowEnd = MonthStartUtc(nowUtc);
+            var months = new HashSet<(int Year, int Month)>();
+
+            foreach (var (openedAt, closedAt) in cycles)
+            {
+                var start = MonthStartUtc(openedAt);
+                if (start < windowStart) start = windowStart;
+                var end = MonthStartUtc(closedAt ?? nowUtc);
+                if (end > windowEnd) end = windowEnd;
+
+                for (var cur = start; cur <= end; cur = cur.AddMonths(1))
+                    months.Add((cur.Year, cur.Month));
+            }
+            return months.Count;
+        }
+
         public static int DaysLate(DateTime openedAtUtc, DateTime nowUtc) =>
             Math.Max(0, (int)(nowUtc.Date - openedAtUtc.Date).TotalDays);
 

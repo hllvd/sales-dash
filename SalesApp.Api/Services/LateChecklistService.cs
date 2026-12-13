@@ -75,11 +75,13 @@ namespace SalesApp.Services
             if (caller == null)
                 return LateChecklistResult<PagedResponse<LateChecklistItemDto>>.Fail(LateChecklistError.Unauthorized, "Usuário não autenticado.");
 
+            var now = DateTime.UtcNow;
+            var monthStart = LateChecklistRules.MonthStartUtc(now);
             var users = await LoadUsersAsync();
             var page = Math.Max(1, query.Page);
             var pageSize = Math.Clamp(query.PageSize, 1, 200);
 
-            var items = ApplyFilters(ApplyScope(BaseQuery(), caller.Scope), query, users);
+            var items = ApplyFilters(ApplyScope(BaseQuery(), caller.Scope), query, users, monthStart);
             var total = await items.CountAsync();
             var pageItems = await items
                 .OrderBy(i => i.OpenedAt).ThenBy(i => i.Id)
@@ -88,9 +90,11 @@ namespace SalesApp.Services
                 .Include(i => i.Attempts)
                 .ToListAsync();
 
+            var lastYear = await LoadLastYearCyclesAsync(pageItems.Select(i => i.ContractId).Distinct().ToList(), now);
+
             return LateChecklistResult<PagedResponse<LateChecklistItemDto>>.Ok(new PagedResponse<LateChecklistItemDto>
             {
-                Items = pageItems.Select(i => ToDto(i, users, DateTime.UtcNow)).ToList(),
+                Items = pageItems.Select(i => ToDto(i, users, now, lastYear.GetValueOrDefault(i.ContractId))).ToList(),
                 TotalCount = total,
                 Page = page,
                 PageSize = pageSize
@@ -100,7 +104,8 @@ namespace SalesApp.Services
         private IQueryable<LateChecklistItem> BaseQuery() =>
             _db.LateChecklistItems.AsNoTracking().Include(i => i.Contract).Where(i => i.Contract.IsActive);
 
-        private static IQueryable<LateChecklistItem> ApplyFilters(IQueryable<LateChecklistItem> q, LateChecklistQuery f, List<UserLite> users)
+        private static IQueryable<LateChecklistItem> ApplyFilters(
+            IQueryable<LateChecklistItem> q, LateChecklistQuery f, List<UserLite> users, DateTime monthStart)
         {
             if (!string.IsNullOrWhiteSpace(f.Level))
                 q = q.Where(i => i.CurrentLateLevel == f.Level);
@@ -112,9 +117,10 @@ namespace SalesApp.Services
             {
                 q = f.Situation.ToLowerInvariant() switch
                 {
-                    "nocontact" => q.Where(i => !i.Attempts.Any()),
-                    "noresponse" => q.Where(i => i.Attempts.Any() && !i.Attempts.Any(a => a.Result == ContactResult.Effective)),
-                    "effective" => q.Where(i => i.Attempts.Any(a => a.Result == ContactResult.Effective)),
+                    "nocontact" => q.Where(i => !i.Attempts.Any(a => a.AttemptedAt >= monthStart)),
+                    "noresponse" => q.Where(i => i.Attempts.Any(a => a.AttemptedAt >= monthStart)
+                        && !i.Attempts.Any(a => a.AttemptedAt >= monthStart && a.Result == ContactResult.Effective)),
+                    "effective" => q.Where(i => i.Attempts.Any(a => a.AttemptedAt >= monthStart && a.Result == ContactResult.Effective)),
                     _ => q
                 };
             }
@@ -138,12 +144,31 @@ namespace SalesApp.Services
             return q;
         }
 
-        private static LateChecklistItemDto ToDto(LateChecklistItem item, List<UserLite> users, DateTime now)
+        private async Task<Dictionary<int, (int Count, int Months)>> LoadLastYearCyclesAsync(List<int> contractIds, DateTime now)
+        {
+            if (contractIds.Count == 0) return new();
+
+            var windowStart = LateChecklistRules.MonthStartUtc(now.AddMonths(-11));
+            var rows = await _db.LateChecklistItems.AsNoTracking()
+                .Where(i => contractIds.Contains(i.ContractId) && (i.ClosedAt == null || i.ClosedAt >= windowStart))
+                .Select(i => new { i.ContractId, i.OpenedAt, i.ClosedAt })
+                .ToListAsync();
+
+            return rows.GroupBy(r => r.ContractId).ToDictionary(
+                g => g.Key,
+                g => (
+                    Count: g.Count(r => r.OpenedAt >= windowStart),
+                    Months: LateChecklistRules.CountLateMonthsLastYear(g.Select(r => (r.OpenedAt, r.ClosedAt)), now)));
+        }
+
+        private static LateChecklistItemDto ToDto(
+            LateChecklistItem item, List<UserLite> users, DateTime now, (int Count, int Months) lastYear)
         {
             string NameOf(Guid id) => users.FirstOrDefault(u => u.Id == id)?.Name ?? "—";
             var seller = item.Contract.UserInternalId.HasValue
                 ? users.FirstOrDefault(u => u.InternalId == item.Contract.UserInternalId.Value)?.Name
                 : null;
+            var monthStart = LateChecklistRules.MonthStartUtc(now);
 
             return new LateChecklistItemDto
             {
@@ -157,7 +182,10 @@ namespace SalesApp.Services
                 DaysLate = LateChecklistRules.DaysLate(item.OpenedAt, item.ClosedAt ?? now),
                 Outcome = item.Outcome.ToString(),
                 ClosedAt = item.ClosedAt,
-                Situation = LateChecklistRules.SituationOf(item.Attempts.Select(a => a.Result)).ToString(),
+                Situation = LateChecklistRules.SituationOf(
+                    item.Attempts.Where(a => a.AttemptedAt >= monthStart).Select(a => a.Result)).ToString(),
+                LateCountLastYear = lastYear.Count,
+                LateMonthsLastYear = lastYear.Months,
                 Responsibles = item.Assignments
                     .Select(a => new LateChecklistResponsibleDto { UserId = a.AssignedUserId, Name = NameOf(a.AssignedUserId) })
                     .OrderBy(r => r.Name).ToList(),
@@ -273,10 +301,13 @@ namespace SalesApp.Services
 
         private async Task<LateChecklistResult<LateChecklistItemDto>> ReloadDtoAsync(int itemId)
         {
+            var now = DateTime.UtcNow;
             var item = await _db.LateChecklistItems.AsNoTracking()
                 .Include(i => i.Contract).Include(i => i.Assignments).Include(i => i.Attempts)
                 .FirstAsync(i => i.Id == itemId);
-            return LateChecklistResult<LateChecklistItemDto>.Ok(ToDto(item, await LoadUsersAsync(), DateTime.UtcNow));
+            var lastYear = await LoadLastYearCyclesAsync(new List<int> { item.ContractId }, now);
+            return LateChecklistResult<LateChecklistItemDto>.Ok(
+                ToDto(item, await LoadUsersAsync(), now, lastYear.GetValueOrDefault(item.ContractId)));
         }
 
         // ---------------------------------------------------------------- stats
@@ -303,7 +334,10 @@ namespace SalesApp.Services
 
             var snapshots = items.Select(i => (
                 Item: i,
-                Snapshot: new ChecklistItemSnapshot(i.Outcome, LateChecklistRules.SituationOf(i.Attempts.Select(a => a.Result))))).ToList();
+                Snapshot: new ChecklistItemSnapshot(
+                    i.Outcome,
+                    LateChecklistRules.SituationOf(
+                        i.Attempts.Where(a => a.AttemptedAt >= start && a.AttemptedAt <= end).Select(a => a.Result))))).ToList();
 
             var byResponsible = snapshots
                 .SelectMany(s => ResponsiblesOf(s.Item, users, caller.Scope).Select(r => (Responsible: r, s.Snapshot)))

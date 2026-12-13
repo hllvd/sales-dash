@@ -1,10 +1,13 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
-  Alert, Badge, Button, Group, Loader, Modal, MultiSelect, Select, Stack, Table, Text, TextInput, Textarea, Title,
+  Alert, Anchor, Badge, Button, Group, Loader, Modal, MultiSelect, Paper, Select, Stack, Table, Tabs, Text,
+  TextInput, Textarea, Title,
 } from '@mantine/core';
+import { useMediaQuery } from '@mantine/hooks';
 import { notifications } from '@mantine/notifications';
 import Menu from './Menu';
 import Pagination from './Pagination';
+import ContractStatusBadge from '../shared/ContractStatusBadge';
 import { useCurrentUser } from '../contexts/CurrentUserContext';
 import {
   CHANNEL_LABELS, ContactChannel, ContactResult, LATE_LEVEL_OPTIONS, LateChecklistItem, LateChecklistResponsible,
@@ -17,6 +20,9 @@ const SITUATION_COLORS = { NoContact: 'gray', NoResponse: 'orange', Effective: '
 const OUTCOME_LABELS = { Open: 'Em aberto', Recovered: 'Recuperado', Lost: 'Perdido' } as const;
 
 const formatDateTime = (iso: string) => new Date(iso).toLocaleString('pt-BR');
+
+const formatLastYearSummary = (count: number, months: number) =>
+  `Atrasou ${count} ${count === 1 ? 'vez' : 'vezes'} no último ano (${months} ${months === 1 ? 'mês' : 'meses'})`;
 
 const StatsPanel: React.FC<{ stats: LateChecklistStats }> = ({ stats }) => (
   <Table striped withTableBorder data-testid="late-stats">
@@ -49,11 +55,13 @@ const StatsPanel: React.FC<{ stats: LateChecklistStats }> = ({ stats }) => (
 
 interface ContactModalProps {
   item: LateChecklistItem | null;
+  isManager: boolean;
   onClose: () => void;
   onSaved: (item: LateChecklistItem) => void;
+  onOpenAssign: (item: LateChecklistItem) => void;
 }
 
-const ContactModal: React.FC<ContactModalProps> = ({ item, onClose, onSaved }) => {
+const ContactModal: React.FC<ContactModalProps> = ({ item, isManager, onClose, onSaved, onOpenAssign }) => {
   const [result, setResult] = useState<string | null>('Effective');
   const [channel, setChannel] = useState<string | null>('WhatsApp');
   const [notes, setNotes] = useState('');
@@ -88,7 +96,27 @@ const ContactModal: React.FC<ContactModalProps> = ({ item, onClose, onSaved }) =
     <Modal opened={!!item} onClose={onClose} title={item ? `Contatos — contrato ${item.contractNumber}` : ''} size="lg">
       {item && (
         <Stack>
-          <Text size="sm" c="dimmed">{formatDaysLate(item.daysLate)} ({item.lateLevel})</Text>
+          <Paper withBorder p="sm" radius="sm" data-testid="contract-detail-summary">
+            <Stack gap={6}>
+              <Group justify="space-between" wrap="wrap">
+                <Group gap="xs">
+                  <ContractStatusBadge status={item.lateLevel} />
+                  <Text size="sm" c="dimmed">{formatDaysLate(item.daysLate)}</Text>
+                </Group>
+                <Badge color={SITUATION_COLORS[item.situation]}>{SITUATION_LABELS[item.situation]}</Badge>
+              </Group>
+              <Text size="sm"><strong>Cliente:</strong> {item.customerName || '—'}</Text>
+              <Text size="sm"><strong>Vendedor:</strong> {item.sellerName || '—'}</Text>
+              <Text size="sm"><strong>Responsáveis:</strong> {item.responsibles.map((r) => r.name).join(', ') || '—'}</Text>
+              <Text size="sm" fw={500} c="red.7">{formatLastYearSummary(item.lateCountLastYear, item.lateMonthsLastYear)}</Text>
+              {isManager && item.outcome === 'Open' && (
+                <Group justify="flex-end">
+                  <Button size="xs" variant="light" onClick={() => onOpenAssign(item)}>Gerenciar responsáveis</Button>
+                </Group>
+              )}
+            </Stack>
+          </Paper>
+
           {item.outcome === 'Open' && (
             <Stack gap="xs" data-testid="attempt-form">
               <Group grow>
@@ -113,7 +141,7 @@ const ContactModal: React.FC<ContactModalProps> = ({ item, onClose, onSaved }) =
               </Group>
             </Stack>
           )}
-          <Title order={5}>Histórico</Title>
+          <Title order={5}>Histórico de contatos</Title>
           {item.attempts.length === 0 ? (
             <Text size="sm" c="dimmed">Nenhum contato registrado.</Text>
           ) : (
@@ -194,6 +222,7 @@ const LateChecklistPage: React.FC = () => {
   const { currentUser } = useCurrentUser();
   const role = (currentUser?.role || '').toLowerCase();
   const isManager = role === 'admin' || role === 'superadmin';
+  const isMobile = useMediaQuery('(max-width: 48em)', false);
 
   const [items, setItems] = useState<LateChecklistItem[]>([]);
   const [total, setTotal] = useState(0);
@@ -252,66 +281,72 @@ const LateChecklistPage: React.FC = () => {
 
   const resetPage = <T,>(setter: (v: T) => void) => (v: T) => { setter(v); setPage(1); };
 
-  return (
-    <Menu>
-      <div style={{ padding: 16 }}>
-        <Title order={2} mb="md">Checklist de Atrasados</Title>
-
-        {isManager && stats && (
-          <Stack mb="lg" gap="xs">
-            <Title order={4}>Resumo por consultor (mês atual)</Title>
-            <StatsPanel stats={stats} />
-          </Stack>
+  const checklistContent = (
+    <>
+      <Group mb="md" align="flex-end">
+        <TextInput label="Buscar" placeholder="Contrato ou cliente" value={search} onChange={(e) => resetPage(setSearch)(e.currentTarget.value)} />
+        <Select label="Estado" data={LATE_LEVEL_OPTIONS} value={level} onChange={resetPage(setLevel)} clearable placeholder="Todos" />
+        <Select
+          label="Situação"
+          data={Object.entries(SITUATION_LABELS).map(([k, v]) => ({ value: k, label: v }))}
+          value={situation} onChange={resetPage(setSituation)} clearable placeholder="Todas"
+        />
+        <Select
+          label="Ciclo"
+          data={[{ value: 'Open', label: 'Em aberto' }, { value: 'Recovered', label: 'Recuperados' }, { value: 'Lost', label: 'Perdidos' }]}
+          value={outcome} onChange={resetPage(setOutcome)} clearable placeholder="Todos"
+        />
+        {isManager && (
+          <Select
+            label="Consultor" searchable clearable placeholder="Todos"
+            data={assignable.map((u) => ({ value: u.userId, label: u.name }))}
+            value={userId} onChange={resetPage(setUserId)}
+          />
         )}
+      </Group>
 
-        <Group mb="md" align="flex-end">
-          <TextInput label="Buscar" placeholder="Contrato ou cliente" value={search} onChange={(e) => resetPage(setSearch)(e.currentTarget.value)} />
-          <Select label="Nível" data={LATE_LEVEL_OPTIONS} value={level} onChange={resetPage(setLevel)} clearable placeholder="Todos" />
-          <Select
-            label="Situação"
-            data={Object.entries(SITUATION_LABELS).map(([k, v]) => ({ value: k, label: v }))}
-            value={situation} onChange={resetPage(setSituation)} clearable placeholder="Todas"
-          />
-          <Select
-            label="Estado"
-            data={[{ value: 'Open', label: 'Em aberto' }, { value: 'Recovered', label: 'Recuperados' }, { value: 'Lost', label: 'Perdidos' }]}
-            value={outcome} onChange={resetPage(setOutcome)} clearable placeholder="Todos"
-          />
-          {isManager && (
-            <Select
-              label="Consultor" searchable clearable placeholder="Todos"
-              data={assignable.map((u) => ({ value: u.userId, label: u.name }))}
-              value={userId} onChange={resetPage(setUserId)}
-            />
-          )}
-        </Group>
+      {error && <Alert color="red" mb="md">{error}</Alert>}
+      {loading && <Loader size="sm" />}
 
-        {error && <Alert color="red" mb="md">{error}</Alert>}
-        {loading && <Loader size="sm" />}
-
-        <Table striped withTableBorder data-testid="late-items">
-          <Table.Thead>
-            <Table.Tr>
-              <Table.Th>Contrato</Table.Th><Table.Th>Cliente</Table.Th><Table.Th>Vendedor</Table.Th>
-              <Table.Th>Nível</Table.Th><Table.Th>Atraso</Table.Th><Table.Th>Situação</Table.Th>
-              <Table.Th>Responsáveis</Table.Th><Table.Th>Ações</Table.Th>
-            </Table.Tr>
-          </Table.Thead>
-          <Table.Tbody>
-            {items.map((item) => (
-              <Table.Tr key={item.id}>
-                <Table.Td>{item.contractNumber}</Table.Td>
-                <Table.Td>{item.customerName || '—'}</Table.Td>
-                <Table.Td>{item.sellerName || '—'}</Table.Td>
-                <Table.Td><Badge color="red" variant="light">{item.lateLevel}</Badge></Table.Td>
-                <Table.Td>
-                  {item.outcome === 'Open' ? formatDaysLate(item.daysLate) : OUTCOME_LABELS[item.outcome]}
-                </Table.Td>
+      <Table striped withTableBorder data-testid="late-items">
+        <Table.Thead>
+          <Table.Tr>
+            <Table.Th>Contrato</Table.Th>
+            <Table.Th>Cliente</Table.Th>
+            {!isMobile && <Table.Th>Vendedor</Table.Th>}
+            <Table.Th>Estado</Table.Th>
+            <Table.Th>Atraso</Table.Th>
+            {!isMobile && <Table.Th>Situação</Table.Th>}
+            {!isMobile && <Table.Th>Responsáveis</Table.Th>}
+            {!isMobile && <Table.Th>Ações</Table.Th>}
+          </Table.Tr>
+        </Table.Thead>
+        <Table.Tbody>
+          {items.map((item) => (
+            <Table.Tr key={item.id}>
+              <Table.Td>
+                <Anchor component="button" type="button" size="sm" fw={500} onClick={() => setContactItem(item)}>
+                  {item.contractNumber}
+                </Anchor>
+              </Table.Td>
+              <Table.Td>
+                <Anchor component="button" type="button" size="sm" c="inherit" onClick={() => setContactItem(item)}>
+                  {item.customerName || '—'}
+                </Anchor>
+              </Table.Td>
+              {!isMobile && <Table.Td>{item.sellerName || '—'}</Table.Td>}
+              <Table.Td><ContractStatusBadge status={item.lateLevel} /></Table.Td>
+              <Table.Td>
+                {item.outcome === 'Open' ? formatDaysLate(item.daysLate) : OUTCOME_LABELS[item.outcome]}
+              </Table.Td>
+              {!isMobile && (
                 <Table.Td>
                   <Badge color={SITUATION_COLORS[item.situation]}>{SITUATION_LABELS[item.situation]}</Badge>
                   {item.attempts.length > 0 && <Text size="xs" c="dimmed">{item.attempts.length} tentativa(s)</Text>}
                 </Table.Td>
-                <Table.Td>{item.responsibles.map((r) => r.name).join(', ') || '—'}</Table.Td>
+              )}
+              {!isMobile && <Table.Td>{item.responsibles.map((r) => r.name).join(', ') || '—'}</Table.Td>}
+              {!isMobile && (
                 <Table.Td>
                   <Group gap="xs" wrap="nowrap">
                     <Button size="xs" onClick={() => setContactItem(item)}>Contatos</Button>
@@ -320,26 +355,63 @@ const LateChecklistPage: React.FC = () => {
                     )}
                   </Group>
                 </Table.Td>
-              </Table.Tr>
-            ))}
-            {!loading && items.length === 0 && (
-              <Table.Tr><Table.Td colSpan={8}><Text c="dimmed" ta="center">Nenhum contrato encontrado.</Text></Table.Td></Table.Tr>
-            )}
-          </Table.Tbody>
-        </Table>
+              )}
+            </Table.Tr>
+          ))}
+          {!loading && items.length === 0 && (
+            <Table.Tr><Table.Td colSpan={isMobile ? 4 : 8}><Text c="dimmed" ta="center">Nenhum contrato encontrado.</Text></Table.Td></Table.Tr>
+          )}
+        </Table.Tbody>
+      </Table>
 
-        <Pagination
-          currentPage={page}
-          totalPages={Math.max(1, Math.ceil(total / pageSize))}
-          pageSize={pageSize}
-          totalItems={total}
-          onPageChange={setPage}
-          onPageSizeChange={(s) => { setPageSize(s); setPage(1); }}
-          pageSizeOptions={PAGE_SIZE_OPTIONS}
-        />
+      <Pagination
+        currentPage={page}
+        totalPages={Math.max(1, Math.ceil(total / pageSize))}
+        pageSize={pageSize}
+        totalItems={total}
+        onPageChange={setPage}
+        onPageSizeChange={(s) => { setPageSize(s); setPage(1); }}
+        pageSizeOptions={PAGE_SIZE_OPTIONS}
+      />
+    </>
+  );
+
+  return (
+    <Menu>
+      <div style={{ padding: 16 }}>
+        <Title order={2} mb="md">Checklist de Atrasados</Title>
+
+        {isManager ? (
+          <Tabs defaultValue="items">
+            <Tabs.List mb="md">
+              <Tabs.Tab value="items">Lista de Itens</Tabs.Tab>
+              <Tabs.Tab value="summary">Resumo</Tabs.Tab>
+            </Tabs.List>
+
+            <Tabs.Panel value="items">{checklistContent}</Tabs.Panel>
+            <Tabs.Panel value="summary">
+              {stats ? (
+                <Stack gap="xs">
+                  <Title order={4}>Resumo por consultor (mês atual)</Title>
+                  <StatsPanel stats={stats} />
+                </Stack>
+              ) : (
+                <Loader size="sm" />
+              )}
+            </Tabs.Panel>
+          </Tabs>
+        ) : (
+          checklistContent
+        )}
       </div>
 
-      <ContactModal item={contactItem} onClose={() => setContactItem(null)} onSaved={replaceItem} />
+      <ContactModal
+        item={contactItem}
+        isManager={isManager}
+        onClose={() => setContactItem(null)}
+        onSaved={replaceItem}
+        onOpenAssign={(it) => setAssignItem(it)}
+      />
       <AssignModal item={assignItem} options={assignable} onClose={() => setAssignItem(null)} onSaved={replaceItem} />
     </Menu>
   );

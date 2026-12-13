@@ -100,6 +100,21 @@ namespace SalesApp.Tests
             LateChecklistRules.ValidateAssignees(false, allowed, new[] { Guid.NewGuid() }).Should().NotBeNull();
             LateChecklistRules.ValidateAssignees(true, allowed, new[] { Guid.NewGuid() }).Should().BeNull();
         }
+
+        [Fact]
+        public void CountLateMonthsLastYear_CountsDistinctMonthsInWindow()
+        {
+            var now = new DateTime(2026, 12, 13, 10, 0, 0, DateTimeKind.Utc);
+            var cycles = new (DateTime OpenedAt, DateTime? ClosedAt)[]
+            {
+                (new DateTime(2026, 2, 5, 0, 0, 0, DateTimeKind.Utc), new DateTime(2026, 3, 10, 0, 0, 0, DateTimeKind.Utc)),
+                (new DateTime(2026, 3, 20, 0, 0, 0, DateTimeKind.Utc), new DateTime(2026, 3, 25, 0, 0, 0, DateTimeKind.Utc)),
+                (new DateTime(2026, 11, 2, 0, 0, 0, DateTimeKind.Utc), null),
+            };
+
+            // Feb, Mar (deduped), Nov, Dec = 4 months
+            LateChecklistRules.CountLateMonthsLastYear(cycles, now).Should().Be(4);
+        }
     }
 
     public class LateChecklistServiceTests
@@ -330,6 +345,32 @@ namespace SalesApp.Tests
             r.Value.Total.Late.Should().Be(3);
 
             (await _service.GetStatsAsync(Principal(_seller1), null, null)).Error.Should().Be(LateChecklistError.Forbidden);
+        }
+
+        [Fact]
+        public async Task Situation_ResetsMonthly_WhileKeepingAttemptHistory_AndCountsLastYearCycles()
+        {
+            var c = AddContract("HIST", _seller1, _late1Id);
+            var item = _db.LateChecklistItems.Single(i => i.ContractId == c.Id);
+            var lastMonth = DateTime.UtcNow.AddMonths(-1);
+            item.OpenedAt = lastMonth;
+            _db.LateChecklistContactAttempts.Add(new LateChecklistContactAttempt
+            {
+                ItemId = item.Id,
+                Result = ContactResult.Effective,
+                Channel = ContactChannel.Call,
+                AttemptedAt = lastMonth,
+                UserId = _seller1.Id,
+                Notes = "mês passado"
+            });
+            await _db.SaveChangesAsync();
+
+            var dto = (await ListAsync(_seller1)).Single(i => i.ContractNumber == "HIST");
+            dto.Situation.Should().Be("NoContact");
+            dto.Attempts.Should().HaveCount(1);
+            dto.Attempts.Single().Notes.Should().Be("mês passado");
+            dto.LateCountLastYear.Should().Be(1);
+            dto.LateMonthsLastYear.Should().BeGreaterThanOrEqualTo(2);
         }
     }
 }

@@ -32,6 +32,8 @@ namespace SalesApp.DTOs
         public int DaysLate { get; set; }
         public string Outcome { get; set; } = string.Empty;
         public string Situation { get; set; } = string.Empty;
+        public int LateCountLastYear { get; set; }
+        public int LateMonthsLastYear { get; set; }
         public DateTime? ClosedAt { get; set; }
         public List<LateChecklistResponsibleDto> Responsibles { get; set; } = new();
         public List<LateChecklistAttemptDto> Attempts { get; set; } = new();

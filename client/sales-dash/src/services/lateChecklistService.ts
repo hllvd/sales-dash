@@ -34,6 +34,8 @@ export interface LateChecklistItem {
   daysLate: number;
   outcome: ChecklistOutcome;
   situation: ContactSituation;
+  lateCountLastYear: number;
+  lateMonthsLastYear: number;
   closedAt?: string | null;
   responsibles: LateChecklistResponsible[];
   attempts: LateChecklistAttempt[];
@@ -137,9 +139,9 @@ export const lateChecklistService = {
 };
 
 export const LATE_LEVEL_OPTIONS = [
-  { value: 'Late1', label: 'Late1' },
-  { value: 'Late2', label: 'Late2' },
-  { value: 'Late3', label: 'Late3' },
+  { value: 'Late1', label: 'Atrasado 1' },
+  { value: 'Late2', label: 'Atrasado 2' },
+  { value: 'Late3', label: 'Atrasado 3' },
 ];
 
 export const SITUATION_LABELS: Record<ContactSituation, string> = {

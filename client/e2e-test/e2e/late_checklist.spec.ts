@@ -117,17 +117,21 @@ test.describe('[TEAR 4] Late Contracts Checklist', () => {
     await createContract(request, contractOut, outsiderId, 'Late3', `Cliente Out ${RUN_LETTERS}`);
   });
 
-  test('Gestor sees direct reports, stats panel, and assigns multiple responsibles', async ({ page }) => {
+  test('Gestor sees Ferramentas menu, tabs (Lista de Itens / Resumo), Portuguese status, and assigns responsibles', async ({ page }) => {
     await loginAs(page, gestor.email, gestor.password);
-    await page.goto('/#/late-checklist');
+    await page.getByTestId('nav-ferramentas').click();
 
+    await expect(page).toHaveURL(/#\/late-checklist/);
     await expect(page.getByRole('heading', { name: 'Checklist de Atrasados' })).toBeVisible({ timeout: 15000 });
-    await expect(page.getByTestId('late-stats')).toBeVisible({ timeout: 15000 });
+    await expect(page.getByRole('tab', { name: 'Lista de Itens' })).toBeVisible();
+    await expect(page.getByRole('tab', { name: 'Resumo' })).toBeVisible();
 
     const table = page.getByTestId('late-items');
     await expect(table.getByText(contractA)).toBeVisible({ timeout: 15000 });
     await expect(table.getByText(contractB)).toBeVisible();
     await expect(table.getByText(contractOut)).not.toBeVisible();
+    await expect(table.locator('tr', { hasText: contractA })).toContainText('Atrasado 1');
+    await expect(table.locator('tr', { hasText: contractB })).toContainText('Atrasado 2');
 
     // Assign sellerA as responsible on contractB
     const rowB = table.locator('tr', { hasText: contractB });
@@ -141,26 +145,31 @@ test.describe('[TEAR 4] Late Contracts Checklist', () => {
     await modal.getByRole('button', { name: 'Salvar' }).click();
 
     await expect(rowB).toContainText(sellerA.name, { timeout: 10000 });
+
+    // Switch to Resumo tab
+    await page.getByRole('tab', { name: 'Resumo' }).click();
+    await expect(page.getByTestId('late-stats')).toBeVisible({ timeout: 10000 });
   });
 
-  test('Consultant sees own and assigned contracts, no stats, and records contact attempts', async ({ page }) => {
+  test('Consultant clicks contract number to see last-year history and records contact attempts', async ({ page }) => {
     await loginAs(page, sellerA.email, sellerA.password);
     await page.goto('/#/late-checklist');
 
     await expect(page.getByRole('heading', { name: 'Checklist de Atrasados' })).toBeVisible({ timeout: 15000 });
-    await expect(page.getByTestId('late-stats')).not.toBeVisible();
+    await expect(page.getByRole('tab', { name: 'Resumo' })).not.toBeVisible();
 
     const table = page.getByTestId('late-items');
     await expect(table.getByText(contractA)).toBeVisible({ timeout: 15000 });
     await expect(table.getByText(contractB)).toBeVisible();
     await expect(table.getByText(contractOut)).not.toBeVisible();
 
-    // Open contacts modal on contractA
+    // Open contacts modal by clicking the contract number
     const rowA = table.locator('tr', { hasText: contractA });
-    await rowA.getByRole('button', { name: 'Contatos' }).click();
+    await rowA.getByRole('button', { name: contractA }).click();
 
     const modal = page.getByRole('dialog');
     await expect(modal.getByText(`Contatos — contrato ${contractA}`)).toBeVisible();
+    await expect(modal.getByTestId('contract-detail-summary')).toContainText('Atrasou 1 vez no último ano');
 
     // Attempt 1: Não responde via WhatsApp
     await modal.getByRole('textbox', { name: 'Resultado' }).click();
@@ -200,8 +209,8 @@ test.describe('[TEAR 4] Late Contracts Checklist', () => {
     await expect(table.getByText(contractB)).toBeVisible({ timeout: 15000 });
     await expect(table.getByText(contractA)).not.toBeVisible();
 
-    // Filter Estado = Recuperados
-    await page.getByRole('textbox', { name: 'Estado' }).click();
+    // Filter Ciclo = Recuperados
+    await page.getByRole('textbox', { name: 'Ciclo' }).click();
     await page.getByRole('option', { name: 'Recuperados' }).click();
 
     const rowA = table.locator('tr', { hasText: contractA });
