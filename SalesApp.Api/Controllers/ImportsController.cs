@@ -135,7 +135,8 @@ namespace SalesApp.Controllers
                     "ContractNumber", "TotalAmount", "SaleStartDate", "GroupId", "Quota", "CustomerName", "MatriculaNumber" 
                 }),
                 OptionalFields = JsonSerializer.Serialize(new List<string> { 
-                    "Status", "PvId", "PvName", "Version", "Category", "CustomerDocument", "LastPaymentDate", "OverdueInstallments", "PaidInstallments", "CancellationDate", "FirstAssemblyDate"
+                    "Status", "PvId", "PvName", "Version", "Category", "CustomerDocument", "LastPaymentDate", "OverdueInstallments", "PaidInstallments", "CancellationDate", "FirstAssemblyDate",
+                    "NextDueDate", "InstallmentAmount", "CustomerEmail", "CustomerDdd", "CustomerPhone", "CustomerCity", "CustomerState"
                 }),
                 DefaultMappings = JsonSerializer.Serialize(new Dictionary<string, string> {
                     { "Nº Contrato", "ContractNumber" },
@@ -174,7 +175,21 @@ namespace SalesApp.Controllers
                     { "Data.Cancelamento.Cota", "CancellationDate" },
                     { "2 Rel Carteira.Data.Cancelamento.Cota", "CancellationDate" },
                     { "Data Primeira Assembleia", "FirstAssemblyDate" },
-                    { "2 Rel Carteira.Data Primeira Assembleia", "FirstAssemblyDate" }
+                    { "2 Rel Carteira.Data Primeira Assembleia", "FirstAssemblyDate" },
+                    { "Data Proximo Vencimento", "NextDueDate" },
+                    { "2 Rel Carteira.Data Proximo Vencimento", "NextDueDate" },
+                    { "Valor da Parcela", "InstallmentAmount" },
+                    { "Sum(2 Rel Carteira.Valor da Parcela)", "InstallmentAmount" },
+                    { "e-mail", "CustomerEmail" },
+                    { "2 Rel Carteira.e-mail", "CustomerEmail" },
+                    { "ddd", "CustomerDdd" },
+                    { "2 Rel Carteira.ddd", "CustomerDdd" },
+                    { "Telefone", "CustomerPhone" },
+                    { "2 Rel Carteira.Telefone", "CustomerPhone" },
+                    { "Cidade", "CustomerCity" },
+                    { "2 Rel Carteira.Cidade", "CustomerCity" },
+                    { "Estado", "CustomerState" },
+                    { "2 Rel Carteira.Estado", "CustomerState" }
                 }),
                 IsActive = true,
                 CreatedAt = DateTime.UtcNow
@@ -782,7 +797,7 @@ namespace SalesApp.Controllers
                     }
                     else if (templateName == "contractDashboard" || templateName == "consultorDashboard")
                     {
-                        result = await _importExecution.ExecuteContractDashboardImportAsync(uploadId, session.Id, rows, mappings, skipMissingContractNumber, allowAutoCreateGroups, allowAutoCreatePVs, updateMatriculaOnExisting, updateTotalAmountOnExisting, updateStartDateOnExisting);
+                        result = await _importExecution.ExecuteContractDashboardImportAsync(uploadId, session.Id, rows, mappings, skipMissingContractNumber, allowAutoCreateGroups, allowAutoCreatePVs, updateMatriculaOnExisting, updateTotalAmountOnExisting, updateStartDateOnExisting, captureCustomerDetails: templateName == "consultorDashboard");
                     }
                     else
                     {

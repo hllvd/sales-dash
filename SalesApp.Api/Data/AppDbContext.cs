@@ -51,6 +51,7 @@ namespace SalesApp.Data
         public DbSet<LateChecklistItem> LateChecklistItems { get; set; }
         public DbSet<LateChecklistAssignment> LateChecklistAssignments { get; set; }
         public DbSet<LateChecklistContactAttempt> LateChecklistContactAttempts { get; set; }
+        public DbSet<Customer> Customers { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -694,6 +695,26 @@ namespace SalesApp.Data
                 entity.Property(e => e.Notes).HasMaxLength(1000);
                 entity.HasOne(e => e.Item).WithMany(i => i.Attempts).HasForeignKey(e => e.ItemId).OnDelete(DeleteBehavior.Cascade);
                 entity.HasIndex(e => new { e.ItemId, e.AttemptedAt });
+            });
+
+            modelBuilder.Entity<Customer>(entity =>
+            {
+                entity.HasKey(e => e.Id);
+                entity.Property(e => e.Name).IsRequired().HasMaxLength(200);
+                entity.Property(e => e.DocumentEncrypted).HasMaxLength(1000);
+                entity.Property(e => e.EmailEncrypted).HasMaxLength(1000);
+                entity.Property(e => e.PhoneEncrypted).HasMaxLength(1000);
+                entity.Property(e => e.City).HasMaxLength(150);
+                entity.Property(e => e.State).HasMaxLength(50);
+            });
+
+            modelBuilder.Entity<Contract>(entity =>
+            {
+                entity.Property(e => e.InstallmentAmount).HasColumnType("decimal(18,2)");
+                entity.HasOne(e => e.Customer)
+                    .WithMany()
+                    .HasForeignKey(e => e.CustomerId)
+                    .OnDelete(DeleteBehavior.SetNull);
             });
         }
         

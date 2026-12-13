@@ -21,6 +21,9 @@ const SITUATION_COLORS = { NoContact: 'gray', NoResponse: 'orange', Effective: '
 const OUTCOME_LABELS = { Open: 'Em aberto', Recovered: 'Recuperado', Lost: 'Perdido' } as const;
 
 const formatDateTime = (iso: string) => new Date(iso).toLocaleString('pt-BR');
+const formatDateOnly = (iso?: string | null) => (iso ? new Date(iso).toLocaleDateString('pt-BR') : '—');
+const formatCurrency = (val?: number | null) =>
+  val != null ? val.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }) : '—';
 
 const formatLastYearSummary = (count: number, months: number) =>
   `Atrasou ${count} ${count === 1 ? 'vez' : 'vezes'} no último ano (${months} ${months === 1 ? 'mês' : 'meses'})`;
@@ -147,6 +150,32 @@ const ContactModal: React.FC<ContactModalProps> = ({ item, isManager, onClose, o
                 <Badge color={SITUATION_COLORS[item.situation]}>{SITUATION_LABELS[item.situation]}</Badge>
               </Group>
               <Text size="sm"><strong>Cliente:</strong> {item.customerName || '—'}</Text>
+              {item.customerDocument && <Text size="sm"><strong>CPF / CNPJ:</strong> {item.customerDocument}</Text>}
+              {item.customerPhone && (
+                <Text size="sm">
+                  <strong>Telefone:</strong>{' '}
+                  <Anchor href={`tel:${item.customerPhone.replace(/\D/g, '')}`}>{item.customerPhone}</Anchor>
+                </Text>
+              )}
+              {item.customerEmail && (
+                <Text size="sm">
+                  <strong>E-mail:</strong>{' '}
+                  <Anchor href={`mailto:${item.customerEmail}`}>{item.customerEmail}</Anchor>
+                </Text>
+              )}
+              {(item.customerCity || item.customerState) && (
+                <Text size="sm">
+                  <strong>Cidade / Estado:</strong> {[item.customerCity, item.customerState].filter(Boolean).join(' - ')}
+                </Text>
+              )}
+              {(item.paidInstallments != null || item.installmentAmount != null || item.nextDueDate || item.lastPaymentDate) && (
+                <Group gap="md" wrap="wrap">
+                  {item.paidInstallments != null && <Text size="sm"><strong>Parcelas pagas:</strong> {item.paidInstallments}</Text>}
+                  {item.installmentAmount != null && <Text size="sm"><strong>Valor parcela:</strong> {formatCurrency(item.installmentAmount)}</Text>}
+                  {item.nextDueDate && <Text size="sm"><strong>Próx. vencimento:</strong> {formatDateOnly(item.nextDueDate)}</Text>}
+                  {item.lastPaymentDate && <Text size="sm"><strong>Últ. pagamento:</strong> {formatDateOnly(item.lastPaymentDate)}</Text>}
+                </Group>
+              )}
               <Text size="sm"><strong>Vendedor:</strong> {item.sellerName || '—'}</Text>
               <Text size="sm"><strong>Responsáveis:</strong> {item.responsibles.map((r) => r.name).join(', ') || '—'}</Text>
               <Text size="sm" fw={500} c="red.7">{formatLastYearSummary(item.lateCountLastYear, item.lateMonthsLastYear)}</Text>

@@ -185,6 +185,9 @@ namespace SalesApp.Api.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TEXT");
 
+                    b.Property<int?>("CustomerId")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("CustomerName")
                         .HasMaxLength(200)
                         .HasColumnType("TEXT");
@@ -198,12 +201,24 @@ namespace SalesApp.Api.Migrations
                     b.Property<int?>("ImportSessionId")
                         .HasColumnType("INTEGER");
 
+                    b.Property<decimal?>("InstallmentAmount")
+                        .HasColumnType("decimal(18,2)");
+
                     b.Property<bool>("IsActive")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER")
                         .HasDefaultValue(true);
 
+                    b.Property<DateTime?>("LastPaymentDate")
+                        .HasColumnType("TEXT");
+
                     b.Property<int?>("MatriculaId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime?>("NextDueDate")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("PaidInstallments")
                         .HasColumnType("INTEGER");
 
                     b.Property<int?>("PlanoVendaMetadataId")
@@ -251,6 +266,8 @@ namespace SalesApp.Api.Migrations
 
                     b.HasIndex("ContractStatusId")
                         .HasDatabaseName("IX_Contracts_ContractStatusId");
+
+                    b.HasIndex("CustomerId");
 
                     b.HasIndex("GroupId");
 
@@ -347,6 +364,48 @@ namespace SalesApp.Api.Migrations
                     b.HasIndex("ContractId", "ChangedAt");
 
                     b.ToTable("ContractStatusHistories");
+                });
+
+            modelBuilder.Entity("SalesApp.Models.Customer", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("City")
+                        .HasMaxLength(150)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("DocumentEncrypted")
+                        .HasMaxLength(1000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("EmailEncrypted")
+                        .HasMaxLength(1000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("PhoneEncrypted")
+                        .HasMaxLength(1000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("State")
+                        .HasMaxLength(50)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Customers");
                 });
 
             modelBuilder.Entity("SalesApp.Models.FeatureFlag", b =>
@@ -1564,6 +1623,11 @@ namespace SalesApp.Api.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("SalesApp.Models.Customer", "Customer")
+                        .WithMany()
+                        .HasForeignKey("CustomerId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("SalesApp.Models.Group", "Group")
                         .WithMany()
                         .HasForeignKey("GroupId")
@@ -1598,6 +1662,8 @@ namespace SalesApp.Api.Migrations
                     b.Navigation("CategoryMetadata");
 
                     b.Navigation("ContractStatus");
+
+                    b.Navigation("Customer");
 
                     b.Navigation("Group");
 

@@ -60,10 +60,22 @@ namespace SalesApp.Models
         public int? CategoryMetadataId { get; set; } // Reference to ContractMetadata for Category
         
         public int? MatriculaId { get; set; }
+
+        public int? CustomerId { get; set; }
+
+        public int? PaidInstallments { get; set; }
+
+        public DateTime? NextDueDate { get; set; }
+
+        public decimal? InstallmentAmount { get; set; }
+
+        public DateTime? LastPaymentDate { get; set; }
         
         // Navigation properties
         [JsonIgnore]
         public User? User { get; set; }
+        [JsonIgnore]
+        public Customer? Customer { get; set; }
         public Matricula? Matricula { get; set; }
         public Group? Group { get; set; }
         public PV? PV { get; set; }

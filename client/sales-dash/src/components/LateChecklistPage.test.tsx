@@ -22,7 +22,10 @@ jest.mock('../hooks/useResponsive', () => ({
 }));
 
 const item: svc.LateChecklistItem = {
-  id: 1, contractId: 10, contractNumber: 'C-100', customerName: 'Maria', sellerName: 'João',
+  id: 1, contractId: 10, contractNumber: 'C-100', customerName: 'Maria',
+  customerEmail: 'maria@example.com', customerPhone: '(11) 99999-1234', customerDocument: '123.456.789-00',
+  customerCity: 'São Paulo', customerState: 'SP', paidInstallments: 5, installmentAmount: 1250.5,
+  sellerName: 'João',
   lateLevel: 'Late2', openedAt: '2026-12-08T10:00:00Z', daysLate: 3, outcome: 'Open', situation: 'NoResponse',
   lateCountLastYear: 2, lateMonthsLastYear: 3,
   responsibles: [{ userId: 'u1', name: 'Ana' }],
@@ -57,6 +60,10 @@ describe('LateChecklistPage', () => {
 
     fireEvent.click(within(table).getByRole('button', { name: 'C-100' }));
     expect(await screen.findByText(/Atrasou 2 vezes no último ano \(3 meses\)/)).toBeInTheDocument();
+    expect(screen.getByText('(11) 99999-1234')).toBeInTheDocument();
+    expect(screen.getByText('maria@example.com')).toBeInTheDocument();
+    expect(screen.getByText('123.456.789-00')).toBeInTheDocument();
+    expect(screen.getByText(/São Paulo - SP/)).toBeInTheDocument();
 
     // Resultado has no default and is required; Canal persists in localStorage
     const submitBtn = screen.getByRole('button', { name: 'Registrar contato' });

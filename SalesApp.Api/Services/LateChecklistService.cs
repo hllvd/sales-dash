@@ -12,10 +12,12 @@ namespace SalesApp.Services
         private const string AdminRoleId = "2";
 
         private readonly AppDbContext _db;
+        private readonly ICustomerDataProtector? _protector;
 
-        public LateChecklistService(AppDbContext db)
+        public LateChecklistService(AppDbContext db, ICustomerDataProtector? protector = null)
         {
             _db = db;
+            _protector = protector;
         }
 
         private sealed record UserLite(Guid Id, int InternalId, string Name, Guid? ParentUserId, bool IsActive);
@@ -94,7 +96,7 @@ namespace SalesApp.Services
 
             return LateChecklistResult<PagedResponse<LateChecklistItemDto>>.Ok(new PagedResponse<LateChecklistItemDto>
             {
-                Items = pageItems.Select(i => ToDto(i, users, now, lastYear.GetValueOrDefault(i.ContractId))).ToList(),
+                Items = pageItems.Select(i => ToDto(i, users, now, lastYear.GetValueOrDefault(i.ContractId), _protector)).ToList(),
                 TotalCount = total,
                 Page = page,
                 PageSize = pageSize
@@ -102,7 +104,9 @@ namespace SalesApp.Services
         }
 
         private IQueryable<LateChecklistItem> BaseQuery() =>
-            _db.LateChecklistItems.AsNoTracking().Include(i => i.Contract).Where(i => i.Contract.IsActive);
+            _db.LateChecklistItems.AsNoTracking()
+                .Include(i => i.Contract).ThenInclude(c => c.Customer)
+                .Where(i => i.Contract.IsActive);
 
         private static IQueryable<LateChecklistItem> ApplyFilters(
             IQueryable<LateChecklistItem> q, LateChecklistQuery f, List<UserLite> users, DateTime monthStart)
@@ -162,20 +166,30 @@ namespace SalesApp.Services
         }
 
         private static LateChecklistItemDto ToDto(
-            LateChecklistItem item, List<UserLite> users, DateTime now, (int Count, int Months) lastYear)
+            LateChecklistItem item, List<UserLite> users, DateTime now, (int Count, int Months) lastYear, ICustomerDataProtector? protector)
         {
             string NameOf(Guid id) => users.FirstOrDefault(u => u.Id == id)?.Name ?? "—";
             var seller = item.Contract.UserInternalId.HasValue
                 ? users.FirstOrDefault(u => u.InternalId == item.Contract.UserInternalId.Value)?.Name
                 : null;
             var monthStart = LateChecklistRules.MonthStartUtc(now);
+            var customer = item.Contract.Customer;
 
             return new LateChecklistItemDto
             {
                 Id = item.Id,
                 ContractId = item.ContractId,
                 ContractNumber = item.Contract.ContractNumber,
-                CustomerName = item.Contract.CustomerName,
+                CustomerName = customer?.Name ?? item.Contract.CustomerName,
+                CustomerEmail = protector?.Unprotect(customer?.EmailEncrypted),
+                CustomerPhone = protector?.Unprotect(customer?.PhoneEncrypted),
+                CustomerDocument = protector?.Unprotect(customer?.DocumentEncrypted),
+                CustomerCity = customer?.City,
+                CustomerState = customer?.State,
+                PaidInstallments = item.Contract.PaidInstallments,
+                NextDueDate = item.Contract.NextDueDate,
+                InstallmentAmount = item.Contract.InstallmentAmount,
+                LastPaymentDate = item.Contract.LastPaymentDate,
                 SellerName = seller,
                 LateLevel = item.CurrentLateLevel,
                 OpenedAt = item.OpenedAt,
@@ -303,11 +317,12 @@ namespace SalesApp.Services
         {
             var now = DateTime.UtcNow;
             var item = await _db.LateChecklistItems.AsNoTracking()
-                .Include(i => i.Contract).Include(i => i.Assignments).Include(i => i.Attempts)
+                .Include(i => i.Contract).ThenInclude(c => c.Customer)
+                .Include(i => i.Assignments).Include(i => i.Attempts)
                 .FirstAsync(i => i.Id == itemId);
             var lastYear = await LoadLastYearCyclesAsync(new List<int> { item.ContractId }, now);
             return LateChecklistResult<LateChecklistItemDto>.Ok(
-                ToDto(item, await LoadUsersAsync(), now, lastYear.GetValueOrDefault(item.ContractId)));
+                ToDto(item, await LoadUsersAsync(), now, lastYear.GetValueOrDefault(item.ContractId), _protector));
         }
 
         // ---------------------------------------------------------------- stats
