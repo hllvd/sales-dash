@@ -172,8 +172,8 @@ test.describe('[TEAR 4] Late Contracts Checklist', () => {
     await expect(modal.getByTestId('contract-detail-summary')).toContainText('Atrasou 1 vez no último ano');
 
     // Attempt 1: Não responde via WhatsApp
-    await modal.getByRole('textbox', { name: 'Resultado' }).click();
-    await page.getByRole('option', { name: 'Não responde' }).click();
+    await modal.getByRole('radio', { name: 'Não responde' }).click();
+    await modal.getByRole('radio', { name: 'WhatsApp' }).click();
     await modal.getByRole('textbox', { name: 'Observação' }).fill('Sem resposta 1');
     await modal.getByRole('button', { name: 'Registrar contato' }).click();
 
@@ -181,10 +181,8 @@ test.describe('[TEAR 4] Late Contracts Checklist', () => {
     await expect(modal.getByText(sellerA.name).first()).toBeVisible();
 
     // Attempt 2: Contato efetuado via Chamada
-    await modal.getByRole('textbox', { name: 'Resultado' }).click();
-    await page.getByRole('option', { name: 'Contato efetuado' }).click();
-    await modal.getByRole('textbox', { name: 'Canal' }).click();
-    await page.getByRole('option', { name: 'Chamada' }).click();
+    await modal.getByRole('radio', { name: 'Contato efetuado' }).click();
+    await modal.getByRole('radio', { name: 'Chamada' }).click();
     await modal.getByRole('textbox', { name: 'Observação' }).fill('Cliente atendeu');
     await modal.getByRole('button', { name: 'Registrar contato' }).click();
 

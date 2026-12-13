@@ -9,8 +9,16 @@ jest.mock('./Menu', () => ({ children }: { children?: React.ReactNode }) => <div
 jest.mock('@mantine/notifications', () => ({ notifications: { show: jest.fn() } }));
 
 let mockRole = 'user';
+let mockIsMobile = false;
 jest.mock('../contexts/CurrentUserContext', () => ({
   useCurrentUser: () => ({ currentUser: { role: mockRole } }),
+}));
+jest.mock('../hooks/useResponsive', () => ({
+  useResponsive: () => ({
+    isSmallMobile: false,
+    isMobile: mockIsMobile,
+    isTabletOrBelow: mockIsMobile,
+  }),
 }));
 
 const item: svc.LateChecklistItem = {
@@ -25,6 +33,7 @@ const renderPage = () => render(<MantineProvider><LateChecklistPage /></MantineP
 
 describe('LateChecklistPage', () => {
   beforeEach(() => {
+    mockIsMobile = false;
     jest.restoreAllMocks();
     jest.spyOn(svc.lateChecklistService, 'getItems').mockResolvedValue({ items: [item], totalCount: 1, page: 1, pageSize: 25 });
     jest.spyOn(svc.lateChecklistService, 'getStats').mockResolvedValue({
@@ -48,6 +57,12 @@ describe('LateChecklistPage', () => {
 
     fireEvent.click(within(table).getByRole('button', { name: 'C-100' }));
     expect(await screen.findByText(/Atrasou 2 vezes no último ano \(3 meses\)/)).toBeInTheDocument();
+
+    // Radio selection persists in localStorage across renders
+    fireEvent.click(screen.getByRole('radio', { name: 'Não responde' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Chamada' }));
+    expect(localStorage.getItem('late_checklist_last_result')).toBe('NoResponse');
+    expect(localStorage.getItem('late_checklist_last_channel')).toBe('Call');
   });
 
   it('shows Lista de Itens and Resumo tabs for managers', async () => {
@@ -62,6 +77,21 @@ describe('LateChecklistPage', () => {
     fireEvent.click(resumoTab);
     await waitFor(() => expect(screen.getByTestId('late-stats')).toBeInTheDocument());
     expect(within(screen.getByTestId('late-stats')).getByText('Total')).toBeInTheDocument();
+  });
+
+  it('renders mobile cards and collapsible filter panel on mobile viewport', async () => {
+    mockRole = 'user';
+    mockIsMobile = true;
+    renderPage();
+
+    expect(await screen.findByTestId('mobile-filter-toggle')).toBeInTheDocument();
+    const list = screen.getByTestId('late-items');
+    expect(list.tagName).not.toBe('TABLE');
+    expect(await within(list).findByText('Maria')).toBeInTheDocument();
+    expect(within(list).getByRole('button', { name: /Contatos/ })).toBeInTheDocument();
+
+    fireEvent.click(within(list).getByRole('button', { name: /Contatos/ }));
+    expect(await screen.findByText(/Atrasou 2 vezes no último ano/)).toBeInTheDocument();
   });
 });
 
