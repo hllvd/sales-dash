@@ -16,14 +16,17 @@ import {
   Card,
   Checkbox,
   Paper,
+  Stack,
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { IconCheck, IconX, IconClock, IconPlus, IconAlertCircle, IconSend, IconListCheck } from '@tabler/icons-react';
 import { apiService, ApprovalRequestItem } from '../services/apiService';
+import { useResponsive } from '../hooks/useResponsive';
 import Menu from './Menu';
 import './RequestsPage.css';
 
 const RequestsPage: React.FC = () => {
+  const { isMobile } = useResponsive();
   const [activeTab, setActiveTab] = useState<string | null>('pending');
   const [pendingRequests, setPendingRequests] = useState<ApprovalRequestItem[]>([]);
   const [myRequests, setMyRequests] = useState<ApprovalRequestItem[]>([]);
@@ -571,6 +574,78 @@ const RequestsPage: React.FC = () => {
                     </Paper>
                   )}
 
+                  {isMobile ? (
+                    <Stack gap="sm" data-testid="requests-pending-mobile-list">
+                      {pendingRequests.map((req) => (
+                        <Paper key={req.id} withBorder radius="md" p="sm" shadow="xs" style={{ backgroundColor: '#ffffff' }}>
+                          <Stack gap={6}>
+                            <Group justify="space-between" align="flex-start" wrap="wrap" gap="xs">
+                              <Group gap="xs" wrap="nowrap">
+                                {showBatchSelection && (
+                                  <Checkbox
+                                    checked={selectedRequestIds.includes(req.id)}
+                                    onChange={() => handleToggleSelect(req.id)}
+                                    aria-label={`Selecionar solicitação ${req.id}`}
+                                  />
+                                )}
+                                <div>
+                                  <Text fw={600} size="sm">{req.requesterName}</Text>
+                                  <Text size="xs" c="dimmed" style={{ overflowWrap: 'anywhere' }}>{req.requesterEmail}</Text>
+                                </div>
+                              </Group>
+                              <Badge color="blue" variant="light">
+                                {formatRequestType(req.requestType)}
+                              </Badge>
+                            </Group>
+                            <Text size="sm" c="dark">
+                              {formatPayload(req.requestType, req.payloadJson)}
+                            </Text>
+                            <Text size="xs" c="dimmed">
+                              {new Date(req.createdAt).toLocaleDateString('pt-BR', {
+                                day: '2-digit',
+                                month: '2-digit',
+                                year: 'numeric',
+                                hour: '2-digit',
+                                minute: '2-digit',
+                              })}
+                            </Text>
+                            <Group gap="xs" mt={4}>
+                              <Button
+                                size="sm"
+                                color="teal"
+                                variant="light"
+                                leftSection={<IconCheck size={14} />}
+                                onClick={() => handleApprove(req.id)}
+                                style={{ flex: 1, minHeight: 40 }}
+                              >
+                                Sim
+                              </Button>
+                              <Button
+                                size="sm"
+                                color="red"
+                                variant="light"
+                                leftSection={<IconX size={14} />}
+                                onClick={() => handleOpenRejectModal(req.id)}
+                                style={{ flex: 1, minHeight: 40 }}
+                              >
+                                Não
+                              </Button>
+                              <Button
+                                size="sm"
+                                color="gray"
+                                variant="subtle"
+                                leftSection={<IconClock size={14} />}
+                                onClick={() => handleLater(req.id)}
+                                style={{ minHeight: 40 }}
+                              >
+                                Depois
+                              </Button>
+                            </Group>
+                          </Stack>
+                        </Paper>
+                      ))}
+                    </Stack>
+                  ) : (
                   <Table striped highlightOnHover>
                     <Table.Thead>
                       <Table.Tr>
@@ -663,6 +738,7 @@ const RequestsPage: React.FC = () => {
                       ))}
                     </Table.Tbody>
                   </Table>
+                  )}
                 </div>
               )}
             </Tabs.Panel>

@@ -96,7 +96,7 @@ export const MyCareerPlanPage: React.FC = () => {
             </p>
           </div>
 
-          <Group gap="sm" align="center">
+          <Group gap="sm" align="center" wrap="wrap">
             {calculatedAt && (
               <Badge color={fromCache ? 'indigo' : 'gray'} variant="light" size="md">
                 Último cálculo: {fmtDateTime(calculatedAt)}

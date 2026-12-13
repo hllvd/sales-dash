@@ -135,9 +135,9 @@
     max-width: none !important;
     flex: 0 0 auto !important;
     flex-shrink: 0 !important;
-    min-height: 38px;
-    padding: 8px 12px;
-    font-size: 13px;
+    min-height: 44px;
+    padding: 8px 10px;
+    font-size: 12px;
     border-radius: 8px;
     white-space: nowrap !important;
   }
@@ -189,10 +189,10 @@
 
   .pagination-size-btn {
     min-width: 44px;
-    min-height: 34px;
-    padding: 4px 10px;
+    min-height: 44px;
+    padding: 6px 10px;
     border-radius: 6px;
-    font-size: 12px;
+    font-size: 13px;
   }
 
   .pagination-bottom-container {

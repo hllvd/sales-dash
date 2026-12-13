@@ -99,7 +99,7 @@ const PreferencesPage: React.FC = () => {
             {/* Seção 1: Importações */}
             <div className="preferences-section">
               <h3 className="preferences-section-title">Importações</h3>
-              <div className="preferences-item">
+              <label className="preferences-item" htmlFor="pref-auto-assign">
                 <div className="preferences-item-info">
                   <div className="preferences-item-title">
                     Atribuir novos contratos do Ava Pro ao dono da matrícula
@@ -110,6 +110,7 @@ const PreferencesPage: React.FC = () => {
                   </div>
                 </div>
                 <Switch
+                  id="pref-auto-assign"
                   checked={preferences.autoAssignNewContractsToMatriculaOwner}
                   disabled={updatingKey === 'autoAssignNewContractsToMatriculaOwner'}
                   onChange={() =>
@@ -120,14 +121,14 @@ const PreferencesPage: React.FC = () => {
                   }
                   size="md"
                 />
-              </div>
+              </label>
             </div>
 
             {/* Seção 2: Visualização e Filtros */}
             <div className="preferences-section">
               <h3 className="preferences-section-title">Visualização e Filtros</h3>
 
-              <div className="preferences-item">
+              <label className="preferences-item" htmlFor="pref-unpaid-active">
                 <div className="preferences-item-info">
                   <div className="preferences-item-title">
                     Tratar cotas ativas sem pagamento como aguardando pagamento
@@ -138,6 +139,7 @@ const PreferencesPage: React.FC = () => {
                   </div>
                 </div>
                 <Switch
+                  id="pref-unpaid-active"
                   checked={preferences.treatUnpaidActiveAsAwaitingPayment}
                   disabled={updatingKey === 'treatUnpaidActiveAsAwaitingPayment'}
                   onChange={() =>
@@ -148,9 +150,9 @@ const PreferencesPage: React.FC = () => {
                   }
                   size="md"
                 />
-              </div>
+              </label>
 
-              <div className="preferences-item">
+              <label className="preferences-item" htmlFor="pref-inactive-users">
                 <div className="preferences-item-info">
                   <div className="preferences-item-title">
                     Incluir usuários inativos nos filtros
@@ -161,6 +163,7 @@ const PreferencesPage: React.FC = () => {
                   </div>
                 </div>
                 <Switch
+                  id="pref-inactive-users"
                   checked={preferences.includeInactiveUsersInFilter}
                   disabled={updatingKey === 'includeInactiveUsersInFilter'}
                   onChange={() =>
@@ -171,7 +174,7 @@ const PreferencesPage: React.FC = () => {
                   }
                   size="md"
                 />
-              </div>
+              </label>
             </div>
           </div>
         ) : (

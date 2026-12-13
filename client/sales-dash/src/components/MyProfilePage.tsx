@@ -5,10 +5,12 @@ import Menu from './Menu';
 import { useCurrentUser } from '../contexts/CurrentUserContext';
 import { UserProfile } from './UserProfile';
 import { apiService } from '../services/apiService';
+import { useResponsive } from '../hooks/useResponsive';
 import './MyProfilePage.css';
 
 const MyProfilePage: React.FC = () => {
   const { currentUser } = useCurrentUser();
+  const { isMobile } = useResponsive();
   const [modalOpen, setModalOpen] = useState(false);
   const [newParentEmail, setNewParentEmail] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -82,8 +84,9 @@ const MyProfilePage: React.FC = () => {
         <Modal
           opened={modalOpen}
           onClose={() => setModalOpen(false)}
-          title="Solicitar Alteração de Superior"
-          centered
+          fullScreen={isMobile}
+          title={<Title order={3} style={{ color: '#1c1c1e', fontWeight: 700 }}>Solicitar Alteração de Superior</Title>}
+          centered={!isMobile}
         >
           {error && (
             <Alert icon={<IconAlertCircle size={16} />} color="red" mb="md">
@@ -100,7 +103,7 @@ const MyProfilePage: React.FC = () => {
             mb="md"
           />
 
-          <Group justify="flex-end">
+          <Group justify="flex-end" className="mobile-modal-footer">
             <Button variant="default" onClick={() => setModalOpen(false)}>
               Cancelar
             </Button>

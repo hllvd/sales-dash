@@ -1,7 +1,9 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import { Title, Button, Table, TextInput, Select, Alert, Badge, MultiSelect } from '@mantine/core';
+import { Title, Button, Table, TextInput, Select, Alert, Badge, MultiSelect, Paper, Stack, Group, Text, SimpleGrid } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { normalizeNumber, normalizeName } from '../utils/normalization';
+import { useResponsive } from '../hooks/useResponsive';
+import MobileFilterPanel from '../shared/MobileFilterPanel';
 import './MyContractsPage.css';
 import Menu from './Menu';
 import StandardModal from '../shared/StandardModal';
@@ -37,6 +39,7 @@ const MULTI_SELECT_STYLES = {
 
 const MyContractsPage: React.FC = () => {
   const { currentUser, refreshCurrentUser } = useCurrentUser();
+  const { isMobile } = useResponsive();
   // Track latest API request to prevent race conditions
   const requestCountRef = useRef(0);
 
@@ -504,12 +507,29 @@ const MyContractsPage: React.FC = () => {
     </div>
   );
 
+  const activeFilterCount =
+    (startDate ? 1 : 0) +
+    (endDate ? 1 : 0) +
+    (filterMatriculas.length > 0 ? 1 : 0) +
+    (filterTeamIds.length > 0 ? 1 : 0);
+
   return (
     <Menu>
       <div className="my-contracts-page">
         <div className="my-contracts-header">
           <Title order={2} size="h2">Meus Contratos</Title>
           <div className="header-actions">
+            {isMobile && (
+              <Button
+                onClick={handleNewClick}
+                leftSection="+"
+                fullWidth
+                size="md"
+                className="mobile-primary-cta"
+              >
+                Novo
+              </Button>
+            )}
             <InfoHelper label="Como Atribuir um contrato?">
               {helperContent}
             </InfoHelper>
@@ -542,9 +562,11 @@ const MyContractsPage: React.FC = () => {
               }}
               isExporting={isExporting}
             />
-            <Button onClick={handleNewClick} leftSection="+">
-              Novo
-            </Button>
+            {!isMobile && (
+              <Button onClick={handleNewClick} leftSection="+">
+                Novo
+              </Button>
+            )}
           </div>
         </div>
 
@@ -559,8 +581,12 @@ const MyContractsPage: React.FC = () => {
 
         {error && <div className="my-contracts-error">{error}</div>}
 
-        {/* Filters */}
-        {(
+        {/* Filters (collapsible on mobile so KPIs & contracts stay above the fold) */}
+        <MobileFilterPanel
+          activeCount={activeFilterCount}
+          onClear={handleClearFilters}
+          label="Filtros"
+        >
           <div className="date-filters">
             <div className="filter-group">
               <label htmlFor="startDate">Data Início:</label>
@@ -615,6 +641,18 @@ const MyContractsPage: React.FC = () => {
               )}
             </div>
           </div>
+        </MobileFilterPanel>
+
+        {/* On mobile, show KPI Summary above the contracts list for immediate visibility */}
+        {isMobile && aggregation && contracts.length > 0 && (
+          <AggregationSummary
+            total={aggregation?.total || 0}
+            totalCancel={aggregation?.totalCancel || 0}
+            totalActive={aggregation?.totalActive || 0}
+            totalLate={aggregation?.totalLate || 0}
+            retention={aggregation?.retention || 0}
+            strictRetention={aggregation?.strictRetention || 0}
+          />
         )}
 
         {loading ? (
@@ -652,44 +690,81 @@ const MyContractsPage: React.FC = () => {
               showBottomControls={false}
             />
 
-            <div className="my-contracts-table-container">
-              <Table.ScrollContainer minWidth={800}>
-                <Table striped highlightOnHover>
-                  <Table.Thead>
-                    <Table.Tr>
-                      <Table.Th>Número do Contrato</Table.Th>
-                      <Table.Th>Cliente</Table.Th>
-                      <Table.Th>Matrícula</Table.Th>
-                      <Table.Th>Grupo</Table.Th>
-                      <Table.Th>Segmento</Table.Th>
-                      <Table.Th>Valor Total</Table.Th>
-                      <Table.Th>Status</Table.Th>
-                      <Table.Th>Data Início</Table.Th>
-                    </Table.Tr>
-                  </Table.Thead>
-                  <Table.Tbody>
-                    {contracts.map((contract) => (
-                      <Table.Tr key={contract.id}>
-                        <Table.Td>{contract.contractNumber}</Table.Td>
-                        <Table.Td>{normalizeName(contract.customerName) || '-'}</Table.Td>
-                        <Table.Td>{contract.matriculaNumber || '-'}</Table.Td>
-                        <Table.Td>{contract.groupName}</Table.Td>
-                        <Table.Td>{contract.segmentName || getSegmentLabel(contract.segment) || '-'}</Table.Td>
-                        <Table.Td>{formatCurrency(contract.totalAmount)}</Table.Td>
-                        <Table.Td>
-                          <ContractStatusBadge
-                            status={contract.status}
-                            rawStatus={contract.rawStatus}
-                            isRemappedToAwaitingPayment={contract.isRemappedToAwaitingPayment}
-                          />
-                        </Table.Td>
-                        <Table.Td>{formatDate(contract.contractStartDate)}</Table.Td>
+            {isMobile ? (
+              <Stack gap="sm" mb="md" data-testid="my-contracts-mobile-list">
+                {contracts.map((contract) => (
+                  <Paper key={contract.id} withBorder radius="md" p="sm" shadow="xs" style={{ backgroundColor: '#ffffff' }}>
+                    <Stack gap={6}>
+                      <Group justify="space-between" align="flex-start" wrap="wrap" gap="xs">
+                        <Text fw={700} size="sm" c="dark">
+                          #{contract.contractNumber}
+                        </Text>
+                        <ContractStatusBadge
+                          status={contract.status}
+                          rawStatus={contract.rawStatus}
+                          isRemappedToAwaitingPayment={contract.isRemappedToAwaitingPayment}
+                        />
+                      </Group>
+                      <Text size="sm" fw={500} c="dark" style={{ overflowWrap: 'anywhere' }}>
+                        {normalizeName(contract.customerName) || 'Cliente não informado'}
+                      </Text>
+                      <SimpleGrid cols={2} spacing="xs">
+                        <div>
+                          <Text size="xs" c="dimmed">Valor Total</Text>
+                          <Text size="sm" fw={700} c="blue.7">{formatCurrency(contract.totalAmount)}</Text>
+                        </div>
+                        <div>
+                          <Text size="xs" c="dimmed">Data Início</Text>
+                          <Text size="sm" fw={500} c="dark">{formatDate(contract.contractStartDate)}</Text>
+                        </div>
+                      </SimpleGrid>
+                      <Text size="xs" c="dimmed" style={{ borderTop: '1px solid #f3f4f6', paddingTop: 6 }}>
+                        Matrícula: {contract.matriculaNumber || '-'} • Grupo: {contract.groupName || '-'} • {contract.segmentName || getSegmentLabel(contract.segment) || '-'}
+                      </Text>
+                    </Stack>
+                  </Paper>
+                ))}
+              </Stack>
+            ) : (
+              <div className="my-contracts-table-container">
+                <Table.ScrollContainer minWidth={800}>
+                  <Table striped highlightOnHover>
+                    <Table.Thead>
+                      <Table.Tr>
+                        <Table.Th>Número do Contrato</Table.Th>
+                        <Table.Th>Cliente</Table.Th>
+                        <Table.Th>Matrícula</Table.Th>
+                        <Table.Th>Grupo</Table.Th>
+                        <Table.Th>Segmento</Table.Th>
+                        <Table.Th>Valor Total</Table.Th>
+                        <Table.Th>Status</Table.Th>
+                        <Table.Th>Data Início</Table.Th>
                       </Table.Tr>
-                    ))}
-                  </Table.Tbody>
-                </Table>
-              </Table.ScrollContainer>
-            </div>
+                    </Table.Thead>
+                    <Table.Tbody>
+                      {contracts.map((contract) => (
+                        <Table.Tr key={contract.id}>
+                          <Table.Td>{contract.contractNumber}</Table.Td>
+                          <Table.Td>{normalizeName(contract.customerName) || '-'}</Table.Td>
+                          <Table.Td>{contract.matriculaNumber || '-'}</Table.Td>
+                          <Table.Td>{contract.groupName}</Table.Td>
+                          <Table.Td>{contract.segmentName || getSegmentLabel(contract.segment) || '-'}</Table.Td>
+                          <Table.Td>{formatCurrency(contract.totalAmount)}</Table.Td>
+                          <Table.Td>
+                            <ContractStatusBadge
+                              status={contract.status}
+                              rawStatus={contract.rawStatus}
+                              isRemappedToAwaitingPayment={contract.isRemappedToAwaitingPayment}
+                            />
+                          </Table.Td>
+                          <Table.Td>{formatDate(contract.contractStartDate)}</Table.Td>
+                        </Table.Tr>
+                      ))}
+                    </Table.Tbody>
+                  </Table>
+                </Table.ScrollContainer>
+              </div>
+            )}
 
             <Pagination
               currentPage={currentPage}
@@ -702,8 +777,8 @@ const MyContractsPage: React.FC = () => {
             />
           </>
         )}
-        {/* Aggregation Summary */}
-        {aggregation && contracts.length > 0 && (
+        {/* Aggregation Summary (desktop position) */}
+        {!isMobile && aggregation && contracts.length > 0 && (
           <AggregationSummary
             total={aggregation?.total || 0}
             totalCancel={aggregation?.totalCancel || 0}
@@ -726,40 +801,65 @@ const MyContractsPage: React.FC = () => {
         {/* Pending Claims Section */}
         {pendingClaims.length > 0 && (
           <div style={{ marginTop: '2rem' }}>
-            <Title order={3} size="h3" style={{ marginBottom: '1rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+            <Title order={3} size="h3" style={{ marginBottom: '1rem', display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
               📋 Contratos Solicitados <Badge color="orange" variant="light">Aguardando importação</Badge>
             </Title>
-            <Table.ScrollContainer minWidth={800}>
-              <Table striped highlightOnHover>
-                <Table.Thead>
-                  <Table.Tr>
-                    <Table.Th>Nº Contrato</Table.Th>
-                    <Table.Th>Matrícula</Table.Th>
-                    <Table.Th>Solicitado em</Table.Th>
-                    <Table.Th style={{ width: '100px' }}>Ações</Table.Th>
-                  </Table.Tr>
-                </Table.Thead>
-                <Table.Tbody>
-                  {pendingClaims.map(claim => (
-                    <Table.Tr key={claim.id}>
-                      <Table.Td>{claim.contractNumber}</Table.Td>
-                      <Table.Td>{claim.matriculaNumber}</Table.Td>
-                      <Table.Td>{new Date(claim.claimedAt).toLocaleDateString('pt-BR')}</Table.Td>
-                      <Table.Td>
-                        <Button
-                          variant="subtle"
-                          color="red"
-                          size="xs"
-                          onClick={() => handleCancelClaim(claim.id)}
-                        >
-                          Cancelar
-                        </Button>
-                      </Table.Td>
+            {isMobile ? (
+              <Stack gap="xs">
+                {pendingClaims.map(claim => (
+                  <Paper key={claim.id} withBorder radius="md" p="sm" style={{ backgroundColor: '#ffffff' }}>
+                    <Group justify="space-between" align="center" wrap="wrap" gap="xs">
+                      <div>
+                        <Text fw={700} size="sm" c="dark">#{claim.contractNumber}</Text>
+                        <Text size="xs" c="dimmed">
+                          Matrícula: {claim.matriculaNumber} • {new Date(claim.claimedAt).toLocaleDateString('pt-BR')}
+                        </Text>
+                      </div>
+                      <Button
+                        variant="subtle"
+                        color="red"
+                        size="sm"
+                        onClick={() => handleCancelClaim(claim.id)}
+                      >
+                        Cancelar
+                      </Button>
+                    </Group>
+                  </Paper>
+                ))}
+              </Stack>
+            ) : (
+              <Table.ScrollContainer minWidth={600}>
+                <Table striped highlightOnHover>
+                  <Table.Thead>
+                    <Table.Tr>
+                      <Table.Th>Nº Contrato</Table.Th>
+                      <Table.Th>Matrícula</Table.Th>
+                      <Table.Th>Solicitado em</Table.Th>
+                      <Table.Th style={{ width: '100px' }}>Ações</Table.Th>
                     </Table.Tr>
-                  ))}
-                </Table.Tbody>
-              </Table>
-            </Table.ScrollContainer>
+                  </Table.Thead>
+                  <Table.Tbody>
+                    {pendingClaims.map(claim => (
+                      <Table.Tr key={claim.id}>
+                        <Table.Td>{claim.contractNumber}</Table.Td>
+                        <Table.Td>{claim.matriculaNumber}</Table.Td>
+                        <Table.Td>{new Date(claim.claimedAt).toLocaleDateString('pt-BR')}</Table.Td>
+                        <Table.Td>
+                          <Button
+                            variant="subtle"
+                            color="red"
+                            size="xs"
+                            onClick={() => handleCancelClaim(claim.id)}
+                          >
+                            Cancelar
+                          </Button>
+                        </Table.Td>
+                      </Table.Tr>
+                    ))}
+                  </Table.Tbody>
+                </Table>
+              </Table.ScrollContainer>
+            )}
           </div>
         )}
 
@@ -769,30 +869,47 @@ const MyContractsPage: React.FC = () => {
             <Alert color="orange" title="Atenção Proprietário" mb="md">
               Existem usuários que solicitaram a atribuição de contratos vinculados às suas matrículas, mas os contratos ainda não foram encontrados no sistema. Por favor, importe o arquivo o quanto antes para atribuí-los automaticamente.
             </Alert>
-            <Table.ScrollContainer minWidth={800}>
-              <Table striped highlightOnHover>
-                <Table.Thead>
-                  <Table.Tr>
-                    <Table.Th>Nº Contrato</Table.Th>
-                    <Table.Th>Usuário Solicitante</Table.Th>
-                    <Table.Th>Email do Usuário</Table.Th>
-                    <Table.Th>Sua Matrícula</Table.Th>
-                    <Table.Th>Solicitado em</Table.Th>
-                  </Table.Tr>
-                </Table.Thead>
-                <Table.Tbody>
-                  {matriculaPendingClaims.map(claim => (
-                    <Table.Tr key={claim.id}>
-                      <Table.Td>{claim.contractNumber}</Table.Td>
-                      <Table.Td>{normalizeName(claim.userName)}</Table.Td>
-                      <Table.Td>{claim.userEmail}</Table.Td>
-                      <Table.Td>{claim.matriculaNumber}</Table.Td>
-                      <Table.Td>{new Date(claim.claimedAt).toLocaleDateString('pt-BR')}</Table.Td>
+            {isMobile ? (
+              <Stack gap="xs">
+                {matriculaPendingClaims.map(claim => (
+                  <Paper key={claim.id} withBorder radius="md" p="sm" style={{ backgroundColor: '#ffffff' }}>
+                    <Stack gap={4}>
+                      <Text fw={700} size="sm" c="dark">#{claim.contractNumber}</Text>
+                      <Text size="sm" c="dark">{normalizeName(claim.userName)}</Text>
+                      <Text size="xs" c="dimmed" style={{ overflowWrap: 'anywhere' }}>{claim.userEmail}</Text>
+                      <Text size="xs" c="dimmed">
+                        Sua Matrícula: {claim.matriculaNumber} • {new Date(claim.claimedAt).toLocaleDateString('pt-BR')}
+                      </Text>
+                    </Stack>
+                  </Paper>
+                ))}
+              </Stack>
+            ) : (
+              <Table.ScrollContainer minWidth={650}>
+                <Table striped highlightOnHover>
+                  <Table.Thead>
+                    <Table.Tr>
+                      <Table.Th>Nº Contrato</Table.Th>
+                      <Table.Th>Usuário Solicitante</Table.Th>
+                      <Table.Th>Email do Usuário</Table.Th>
+                      <Table.Th>Sua Matrícula</Table.Th>
+                      <Table.Th>Solicitado em</Table.Th>
                     </Table.Tr>
-                  ))}
-                </Table.Tbody>
-              </Table>
-            </Table.ScrollContainer>
+                  </Table.Thead>
+                  <Table.Tbody>
+                    {matriculaPendingClaims.map(claim => (
+                      <Table.Tr key={claim.id}>
+                        <Table.Td>{claim.contractNumber}</Table.Td>
+                        <Table.Td>{normalizeName(claim.userName)}</Table.Td>
+                        <Table.Td>{claim.userEmail}</Table.Td>
+                        <Table.Td>{claim.matriculaNumber}</Table.Td>
+                        <Table.Td>{new Date(claim.claimedAt).toLocaleDateString('pt-BR')}</Table.Td>
+                      </Table.Tr>
+                    ))}
+                  </Table.Tbody>
+                </Table>
+              </Table.ScrollContainer>
+            )}
           </div>
         )}
       </div>

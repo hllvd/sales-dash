@@ -733,7 +733,7 @@ const TeamsPage: React.FC = () => {
                     Configuração de Membros e Datas de Início
                   </Text>
                   
-                  <div style={{ maxHeight: '350px', overflowY: 'auto', paddingRight: '4px' }} className="modal-table-scroll-container">
+                  <div style={{ maxHeight: '350px', overflowY: 'auto', overflowX: 'auto', WebkitOverflowScrolling: 'touch', paddingRight: '4px' }} className="modal-table-scroll-container">
                     <table className="modal-members-table">
                       <thead>
                         <tr>

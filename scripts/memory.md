@@ -715,3 +715,9 @@ Each entry records a fix attempt — past entries must be consulted before retry
 **Root cause:** Mantine `Switch` visually hides the `<input>` element; Playwright requires clicking the visible `.mantine-Switch-track` element.
 **Fix applied:** Updated `feature_flags.spec.ts` to click `.mantine-Switch-track` inside each flag's table row while asserting `toBeChecked()` on the accessible switch input.
 **Result:** ✅ Green (E2E: 204/204 PASSED)
+
+## [2026-12-13] e2e — Attempt 1
+**Failure:** `user_tree_hierarchy.spec.ts` (`link[name="Usuários", exact: true]` not found) and `career_plan_progression.spec.ts` (`getByRole('button', { name: /Limpar/ })` matched 2 elements).
+**Root cause:** Inner `ActionIcon` `aria-label` in `Menu.tsx` appended to the parent link's accessible name; turning `Limpar simulação` from `<Badge>` into `<Button>` created a second button matching `/Limpar/`.
+**Fix applied:** Replaced `aria-label` with `data-testid="toggle-users-submenu"` / `"toggle-teams-submenu"` in `Menu.tsx` (and updated `mobile_ux.spec.ts`), and disambiguated `getByRole('button', { name: /Limpar \(\d+\)/ })` in `career_plan_progression.spec.ts`.
+**Result:** ✅ Green (207/207 E2E passed, build & integration green)

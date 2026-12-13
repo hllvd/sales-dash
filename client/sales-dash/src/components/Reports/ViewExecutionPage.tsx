@@ -22,6 +22,7 @@ import {
   IconAlertCircle
 } from '@tabler/icons-react';
 import { BarChart, PieChart, DonutChart, LineChart, AreaChart } from '@mantine/charts';
+import { useResponsive } from '../../hooks/useResponsive';
 import Menu from '../Menu';
 import { notifications } from '@mantine/notifications';
 import { getReportView, ReportView } from '../../services/reportViewService';
@@ -154,7 +155,7 @@ const ReportCard: React.FC<ReportCardProps> = ({ reportFilterId }) => {
     <Card withBorder padding="md" radius="md" style={{ backgroundColor: '#ffffff', minHeight: '320px', display: 'flex', flexDirection: 'column' }}>
       {/* Header */}
       <Group justify="space-between" mb="sm" wrap="nowrap" style={{ borderBottom: '1px solid #f1f3f5', paddingBottom: '8px' }}>
-        <Stack gap={1} style={{ flex: 1 }}>
+        <Stack gap={1} style={{ flex: 1, minWidth: 0 }}>
           <Text fw={600} size="sm" style={{ color: '#1c1c1e' }} truncate="end">
             {filter.name}
           </Text>
@@ -162,10 +163,10 @@ const ReportCard: React.FC<ReportCardProps> = ({ reportFilterId }) => {
             {filter.description || 'Módulo de relatório salvo.'}
           </Text>
         </Stack>
-        <Group gap={4}>
+        <Group gap={4} style={{ flexShrink: 0 }}>
           <Tooltip label="Abrir Relatório Completo">
-            <ActionIcon variant="subtle" color="indigo" size="sm" onClick={() => window.location.hash = `#/reports/${filter.filterId}/results`}>
-              <IconExternalLink size={14} />
+            <ActionIcon variant="subtle" color="indigo" size="md" onClick={() => window.location.hash = `#/reports/${filter.filterId}/results`}>
+              <IconExternalLink size={16} />
             </ActionIcon>
           </Tooltip>
         </Group>
@@ -181,11 +182,11 @@ const ReportCard: React.FC<ReportCardProps> = ({ reportFilterId }) => {
                 <Text size="xxs" c="dimmed" fs="italic">Nenhum contrato encontrado.</Text>
               </Center>
             ) : (
-              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.7rem' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.75rem' }}>
                 <thead>
                   <tr style={{ backgroundColor: '#f8f9fa', borderBottom: '1px solid #e9ecef' }}>
                     {results.columns.map((col, idx) => (
-                      <th key={idx} style={{ padding: '6px 8px', textAlign: 'left', fontWeight: 600, color: '#495057' }}>
+                      <th key={idx} style={{ padding: '6px 8px', textAlign: 'left', fontWeight: 600, color: '#495057', whiteSpace: 'nowrap' }}>
                         {col.label}
                       </th>
                     ))}
@@ -195,7 +196,7 @@ const ReportCard: React.FC<ReportCardProps> = ({ reportFilterId }) => {
                   {results.rows.slice(0, 5).map((row, rowIdx) => (
                     <tr key={rowIdx} style={{ borderBottom: '1px solid #f1f3f5', backgroundColor: rowIdx % 2 === 0 ? '#ffffff' : '#fcfcfc' }}>
                       {results.columns.map((col, colIdx) => (
-                        <td key={colIdx} style={{ padding: '6px 8px', color: '#4b5563' }}>
+                        <td key={colIdx} style={{ padding: '6px 8px', color: '#4b5563', whiteSpace: 'nowrap' }}>
                           {String(row[col.label] ?? '—')}
                         </td>
                       ))}
@@ -210,7 +211,7 @@ const ReportCard: React.FC<ReportCardProps> = ({ reportFilterId }) => {
         {/* Sum totals aggregate badge card */}
         {filter.sumTotal && results.totalSum !== undefined && results.totalSum !== null && (
           <Paper withBorder p="xs" radius="sm" style={{ backgroundColor: '#f0fdf4', borderColor: '#bbf7d0', marginTop: 'auto' }}>
-            <Group justify="space-between" align="center" wrap="nowrap">
+            <Group justify="space-between" align="center" wrap="wrap" gap={4}>
               <Text size="xxs" c="dimmed" fw={600} tt="uppercase">Produção Total</Text>
               <Text size="xs" fw={700} style={{ color: '#166534' }}>
                 {new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(results.totalSum)}
@@ -222,7 +223,7 @@ const ReportCard: React.FC<ReportCardProps> = ({ reportFilterId }) => {
         {/* Active vs Inactive Users aggregate badge card */}
         {filter.countActiveUsers && results.activeUsersCount !== undefined && results.activeUsersCount !== null && (
           <Paper withBorder p="xs" radius="sm" style={{ backgroundColor: '#f8fafc', borderColor: '#e2e8f0', marginTop: filter.sumTotal ? '4px' : 'auto' }}>
-            <Group justify="space-between" align="center" wrap="nowrap">
+            <Group justify="space-between" align="center" wrap="wrap" gap={4}>
               <Text size="xxs" c="dimmed" fw={600} tt="uppercase">Usuários Ativos / Inativos</Text>
               <Group gap="xs" wrap="nowrap">
                 <Text size="xs" fw={700} style={{ color: '#16a34a' }}>
@@ -303,6 +304,7 @@ const ReportCard: React.FC<ReportCardProps> = ({ reportFilterId }) => {
 // ── VIEWER PAGE ─────────────────────────────────────────────────────────────
 
 const ViewExecutionPage: React.FC<ViewExecutionPageProps> = ({ viewId }) => {
+  const { isMobile } = useResponsive();
   const [view, setView] = useState<ReportView | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshKey, setRefreshKey] = useState(0);
@@ -356,17 +358,17 @@ const ViewExecutionPage: React.FC<ViewExecutionPageProps> = ({ viewId }) => {
 
   return (
     <Menu>
-      <div style={{ padding: '20px', maxWidth: '1200px', margin: '0 auto' }}>
+      <div style={{ padding: isMobile ? '8px' : '20px', maxWidth: '1200px', margin: '0 auto' }}>
         {/* Top Header */}
-        <Group justify="space-between" mb="xl" wrap="nowrap">
-          <Group gap="md" style={{ flex: 1 }}>
-            <ActionIcon variant="subtle" color="gray" size="lg" onClick={() => window.location.hash = '#/views'}>
+        <Group justify="space-between" mb={isMobile ? 'md' : 'xl'} wrap="wrap" gap="sm">
+          <Group gap="sm" style={{ flex: 1, minWidth: 0 }} wrap="nowrap">
+            <ActionIcon variant="subtle" color="gray" size="lg" onClick={() => window.location.hash = '#/views'} aria-label="Voltar para Dashboards">
               <IconArrowLeft size={20} />
             </ActionIcon>
-            <Stack gap={1} style={{ flex: 1 }}>
-              <Group gap="sm" wrap="nowrap">
-                <IconLayoutDashboard size={24} style={{ color: '#4f46e5' }} />
-                <Title order={2} style={{ color: '#1c1c1e', fontWeight: 700 }} lineClamp={1}>
+            <Stack gap={2} style={{ flex: 1, minWidth: 0 }}>
+              <Group gap="xs" wrap="wrap">
+                <IconLayoutDashboard size={22} style={{ color: '#4f46e5', flexShrink: 0 }} />
+                <Title order={2} style={{ color: '#1c1c1e', fontWeight: 700, fontSize: isMobile ? '1.25rem' : undefined }} lineClamp={2}>
                   {view.name}
                 </Title>
                 <Badge color={view.scope === 'shared' ? 'indigo' : 'gray'} variant="light">
@@ -374,7 +376,7 @@ const ViewExecutionPage: React.FC<ViewExecutionPageProps> = ({ viewId }) => {
                 </Badge>
               </Group>
               {view.description && (
-                <Text size="xs" c="dimmed" lineClamp={1}>
+                <Text size="xs" c="dimmed" lineClamp={2}>
                   {view.description}
                 </Text>
               )}
@@ -387,6 +389,7 @@ const ViewExecutionPage: React.FC<ViewExecutionPageProps> = ({ viewId }) => {
             variant="light" 
             onClick={handleRefreshAll}
             size="sm"
+            fullWidth={isMobile}
           >
             Atualizar Painel
           </Button>

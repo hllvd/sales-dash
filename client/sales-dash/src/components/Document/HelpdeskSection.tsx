@@ -156,7 +156,8 @@ export const HelpdeskSection: React.FC = () => {
           </Stack>
         </Center>
       ) : (
-        <Table highlightOnHover verticalSpacing="sm">
+        <Table.ScrollContainer minWidth={650}>
+          <Table highlightOnHover verticalSpacing="sm">
           <Table.Thead>
             <Table.Tr>
               <Table.Th>Status</Table.Th>
@@ -208,7 +209,8 @@ export const HelpdeskSection: React.FC = () => {
               </Table.Tr>
             ))}
           </Table.Tbody>
-        </Table>
+          </Table>
+        </Table.ScrollContainer>
       )}
 
       <HelpdeskModal

@@ -28,6 +28,7 @@ import {
   IconTrash
 } from '@tabler/icons-react';
 import { helpdeskApiService, HelpdeskQuestionDto } from '../../services/apiService';
+import { useResponsive } from '../../hooks/useResponsive';
 
 interface HelpdeskModalProps {
   opened: boolean;
@@ -322,19 +323,21 @@ export const HelpdeskModal: React.FC<HelpdeskModalProps> = ({
   };
 
   const isAuthor = currentUser?.id === question?.userId;
+  const { isMobile } = useResponsive();
   const isSuperAdmin = currentUser?.role?.toLowerCase() === 'superadmin';
 
   return (
     <Modal
       opened={opened}
       onClose={onClose}
+      fullScreen={isMobile}
       title={
-        <Text fw={700} size="lg">
+        <Text fw={700} size="lg" style={{ color: '#1c1c1e' }}>
           {question ? `Dúvida: ${question.title}` : 'Fazer uma Pergunta'}
         </Text>
       }
       size="lg"
-      centered
+      centered={!isMobile}
     >
       {loading ? (
         <Center py="xl">
@@ -419,10 +422,10 @@ export const HelpdeskModal: React.FC<HelpdeskModalProps> = ({
           </div>
 
           <Text size="xs" c="dimmed">
-            Página de contexto capturada: <code>{window.location.hash || window.location.pathname}</code>
+            Página de contexto capturada: <code style={{ wordBreak: 'break-all' }}>{window.location.hash || window.location.pathname}</code>
           </Text>
 
-          <Group justify="flex-end" mt="md">
+          <Group justify="flex-end" mt="md" className="mobile-modal-footer">
             <Button variant="default" onClick={onClose}>
               Cancelar
             </Button>
@@ -439,17 +442,17 @@ export const HelpdeskModal: React.FC<HelpdeskModalProps> = ({
       ) : (
         /* View question thread */
         <Stack gap="md">
-          <Group justify="space-between" align="center">
-            <Group gap="xs">
+          <Group justify="space-between" align="center" wrap="wrap" gap="xs">
+            <Group gap="xs" wrap="wrap">
               {getStatusBadge(question.status)}
-              <Text size="xs" c="dimmed">
+              <Text size="xs" c="dimmed" style={{ overflowWrap: 'anywhere' }}>
                 Por {question.userName} ({question.userEmail}) em {new Date(question.createdAt).toLocaleDateString('pt-BR')}
               </Text>
             </Group>
 
             <Select
               size="xs"
-              style={{ width: 140 }}
+              style={{ width: isMobile ? '100%' : 140 }}
               value={question.status}
               data={['Não lido', 'Lida', 'Pendente', 'Resolvido']}
               onChange={(val) => val && requestChangeStatus(val)}
@@ -458,7 +461,7 @@ export const HelpdeskModal: React.FC<HelpdeskModalProps> = ({
 
           {question.sourcePageUrl && (
             <Text size="xs" c="dimmed">
-              Origem da dúvida: <code>{question.sourcePageUrl}</code>
+              Origem da dúvida: <code style={{ wordBreak: 'break-all' }}>{question.sourcePageUrl}</code>
             </Text>
           )}
 

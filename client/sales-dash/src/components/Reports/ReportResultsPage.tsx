@@ -2,6 +2,8 @@ import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { Title, Button, Table, Group, Text, Center, Loader, Paper, Stack, MultiSelect, Skeleton, LoadingOverlay } from '@mantine/core';
 import { BarChart, PieChart, DonutChart, LineChart, AreaChart } from '@mantine/charts';
 import { IconEdit, IconArrowLeft, IconFilter, IconRefresh } from '@tabler/icons-react';
+import { useResponsive } from '../../hooks/useResponsive';
+import MobileFilterPanel from '../../shared/MobileFilterPanel';
 import Menu from '../Menu';
 import { notifications } from '@mantine/notifications';
 import { 
@@ -25,6 +27,7 @@ interface ReportResultsPageProps {
 const getStorageKey = (id: string) => `report-exports-${id}`;
 
 const ReportResultsPage: React.FC<ReportResultsPageProps> = ({ filterId }) => {
+  const { isMobile } = useResponsive();
   const [report, setReport] = useState<ReportFilter | null>(null);
   const [columns, setColumns] = useState<OutputColumn[]>([]);
   const [rows, setRows] = useState<Record<string, any>[]>([]);
@@ -291,29 +294,35 @@ const ReportResultsPage: React.FC<ReportResultsPageProps> = ({ filterId }) => {
   const outputType = report?.outputType || 'table';
   const chartType = report?.chartType || 'bar';
 
+  const activeExportedFilterCount =
+    (selectedTeams && selectedTeams.length > 0 ? 1 : 0) +
+    (selectedEmails && selectedEmails.length > 0 ? 1 : 0) +
+    (selectedStores && selectedStores.length > 0 ? 1 : 0);
+
   return (
     <Menu>
-      <div className="users-container" style={{ padding: '20px', maxWidth: '1400px', margin: '0 auto' }}>
-        <Group justify="space-between" align="center" mb="xl">
-          <Group>
-            <Button variant="subtle" onClick={() => window.location.hash = '#/reports'} leftSection={<IconArrowLeft size={16} />}>
-              Voltar para Relatórios
+      <div className="users-container" style={{ padding: isMobile ? '8px' : '20px', maxWidth: '1400px', margin: '0 auto' }}>
+        <Group justify="space-between" align="center" mb={isMobile ? 'md' : 'xl'} wrap="wrap" gap="sm">
+          <Group wrap="wrap" gap="sm" style={{ flex: 1, minWidth: 0 }}>
+            <Button variant="subtle" onClick={() => window.location.hash = '#/reports'} leftSection={<IconArrowLeft size={16} />} size={isMobile ? 'sm' : 'sm'}>
+              {isMobile ? 'Voltar' : 'Voltar para Relatórios'}
             </Button>
-            <div>
+            <div style={{ minWidth: 0 }}>
               <Text size="sm" c="dimmed">Relatórios → {report?.name || 'Carregando...'}</Text>
-              <Title order={2}>{report?.name || 'Resultados do Relatório'}</Title>
+              <Title order={2} style={{ fontSize: isMobile ? '1.3rem' : undefined }}>{report?.name || 'Resultados do Relatório'}</Title>
               <Text size="sm" c="dimmed">
                 {totalCount} {totalCount === 1 ? "registro" : "registros"} encontrado(s)
               </Text>
             </div>
           </Group>
 
-          <Group>
+          <Group wrap="wrap" gap="xs" style={{ width: isMobile ? '100%' : 'auto' }}>
             {canEdit && (
               <Button 
                 variant="light"
                 leftSection={<IconEdit size={16} />} 
                 onClick={() => window.location.hash = `#/reports/${filterId}/edit`}
+                style={{ flex: isMobile ? 1 : undefined }}
               >
                 Editar
               </Button>
@@ -336,109 +345,116 @@ const ReportResultsPage: React.FC<ReportResultsPageProps> = ({ filterId }) => {
 
         {/* Interactive Exported Fields Bar */}
         {(report?.exportedFields || []).length > 0 && (
-          <Paper withBorder p="md" radius="md" mb="lg" style={{ backgroundColor: '#f8fafc', borderColor: '#cbd5e1' }}>
-            <Group justify="space-between" align="flex-end">
-              <Group gap="md" style={{ flex: 1, alignItems: 'flex-end' }}>
-                {(report?.exportedFields || []).map((ef) => {
-                  if (ef.fieldType === 'teams') {
-                    return (
-                      <div key="teams" style={{ minWidth: 260, flex: 1, maxWidth: 400 }}>
-                        {optionsLoading ? (
-                          <Stack gap={4}>
-                            <Text size="xs" fw={500}>{ef.label || 'Equipe'}</Text>
-                            <Skeleton height={36} radius="sm" />
-                          </Stack>
-                        ) : (
-                          <MultiSelect
-                            label={ef.label || 'Equipe'}
-                            placeholder="Selecionar equipes..."
-                            data={teamOptions}
-                            value={selectedTeams || []}
-                            onChange={setSelectedTeams}
-                            searchable
-                            clearable
-                            size="xs"
-                          />
-                        )}
-                      </div>
-                    );
-                  }
+          <MobileFilterPanel activeCount={activeExportedFilterCount} onClear={handleResetFilters} label="Filtros do Relatório">
+            <Paper withBorder={!isMobile} p={isMobile ? 0 : 'md'} radius="md" mb={isMobile ? 0 : 'lg'} style={{ backgroundColor: isMobile ? 'transparent' : '#f8fafc', borderColor: '#cbd5e1' }}>
+              <Group justify="space-between" align="flex-end" wrap="wrap" gap="sm">
+                <Group gap="md" style={{ flex: 1, alignItems: 'flex-end', width: isMobile ? '100%' : undefined }} wrap="wrap">
+                  {(report?.exportedFields || []).map((ef) => {
+                    const fieldBoxStyle = isMobile
+                      ? { width: '100%' }
+                      : { minWidth: 260, flex: 1, maxWidth: 400 };
+                    if (ef.fieldType === 'teams') {
+                      return (
+                        <div key="teams" style={fieldBoxStyle}>
+                          {optionsLoading ? (
+                            <Stack gap={4}>
+                              <Text size="xs" fw={500}>{ef.label || 'Equipe'}</Text>
+                              <Skeleton height={36} radius="sm" />
+                            </Stack>
+                          ) : (
+                            <MultiSelect
+                              label={ef.label || 'Equipe'}
+                              placeholder="Selecionar equipes..."
+                              data={teamOptions}
+                              value={selectedTeams || []}
+                              onChange={setSelectedTeams}
+                              searchable
+                              clearable
+                              size={isMobile ? 'sm' : 'xs'}
+                            />
+                          )}
+                        </div>
+                      );
+                    }
 
-                  if (ef.fieldType === 'emails') {
-                    return (
-                      <div key="emails" style={{ minWidth: 260, flex: 1, maxWidth: 400 }}>
-                        {optionsLoading ? (
-                          <Stack gap={4}>
-                            <Text size="xs" fw={500}>{ef.label || 'Vendedor'}</Text>
-                            <Skeleton height={36} radius="sm" />
-                          </Stack>
-                        ) : (
-                          <MultiSelect
-                            label={ef.label || 'Vendedor'}
-                            placeholder="Selecionar vendedores..."
-                            data={userOptions}
-                            value={selectedEmails || []}
-                            onChange={setSelectedEmails}
-                            searchable
-                            clearable
-                            size="xs"
-                          />
-                        )}
-                      </div>
-                    );
-                  }
+                    if (ef.fieldType === 'emails') {
+                      return (
+                        <div key="emails" style={fieldBoxStyle}>
+                          {optionsLoading ? (
+                            <Stack gap={4}>
+                              <Text size="xs" fw={500}>{ef.label || 'Vendedor'}</Text>
+                              <Skeleton height={36} radius="sm" />
+                            </Stack>
+                          ) : (
+                            <MultiSelect
+                              label={ef.label || 'Vendedor'}
+                              placeholder="Selecionar vendedores..."
+                              data={userOptions}
+                              value={selectedEmails || []}
+                              onChange={setSelectedEmails}
+                              searchable
+                              clearable
+                              size={isMobile ? 'sm' : 'xs'}
+                            />
+                          )}
+                        </div>
+                      );
+                    }
 
-                  if (ef.fieldType === 'stores') {
-                    return (
-                      <div key="stores" style={{ minWidth: 260, flex: 1, maxWidth: 400 }}>
-                        {optionsLoading ? (
-                          <Stack gap={4}>
-                            <Text size="xs" fw={500}>{ef.label || 'Loja'}</Text>
-                            <Skeleton height={36} radius="sm" />
-                          </Stack>
-                        ) : (
-                          <MultiSelect
-                            label={ef.label || 'Loja'}
-                            placeholder="Selecionar lojas..."
-                            data={storeOptions}
-                            value={selectedStores || []}
-                            onChange={setSelectedStores}
-                            searchable
-                            clearable
-                            size="xs"
-                          />
-                        )}
-                      </div>
-                    );
-                  }
+                    if (ef.fieldType === 'stores') {
+                      return (
+                        <div key="stores" style={fieldBoxStyle}>
+                          {optionsLoading ? (
+                            <Stack gap={4}>
+                              <Text size="xs" fw={500}>{ef.label || 'Loja'}</Text>
+                              <Skeleton height={36} radius="sm" />
+                            </Stack>
+                          ) : (
+                            <MultiSelect
+                              label={ef.label || 'Loja'}
+                              placeholder="Selecionar lojas..."
+                              data={storeOptions}
+                              value={selectedStores || []}
+                              onChange={setSelectedStores}
+                              searchable
+                              clearable
+                              size={isMobile ? 'sm' : 'xs'}
+                            />
+                          )}
+                        </div>
+                      );
+                    }
 
-                  return null;
-                })}
+                    return null;
+                  })}
+                </Group>
+
+                <Group gap="xs" style={{ width: isMobile ? '100%' : 'auto' }}>
+                  <Button
+                    size={isMobile ? 'sm' : 'xs'}
+                    color="blue"
+                    leftSection={<IconFilter size={14} />}
+                    onClick={handleApplyFilters}
+                    loading={isRefetching}
+                    style={{ flex: isMobile ? 1 : undefined }}
+                  >
+                    Aplicar
+                  </Button>
+                  <Button
+                    size={isMobile ? 'sm' : 'xs'}
+                    variant="subtle"
+                    color="gray"
+                    leftSection={<IconRefresh size={14} />}
+                    onClick={handleResetFilters}
+                    disabled={isRefetching}
+                    style={{ flex: isMobile ? 1 : undefined }}
+                  >
+                    Restaurar Padrão
+                  </Button>
+                </Group>
               </Group>
-
-              <Group gap="xs">
-                <Button
-                  size="xs"
-                  color="blue"
-                  leftSection={<IconFilter size={14} />}
-                  onClick={handleApplyFilters}
-                  loading={isRefetching}
-                >
-                  Aplicar
-                </Button>
-                <Button
-                  size="xs"
-                  variant="subtle"
-                  color="gray"
-                  leftSection={<IconRefresh size={14} />}
-                  onClick={handleResetFilters}
-                  disabled={isRefetching}
-                >
-                  Restaurar Padrão
-                </Button>
-              </Group>
-            </Group>
-          </Paper>
+            </Paper>
+          </MobileFilterPanel>
         )}
 
         {loading ? (
@@ -574,46 +590,49 @@ const ReportResultsPage: React.FC<ReportResultsPageProps> = ({ filterId }) => {
                 {/* Part 3: Chart (rendered if outputType is chart or both) */}
                 {(outputType === 'chart' || outputType === 'both') && (
                   <div>
-                    <Paper withBorder p="lg" radius="md" style={{ backgroundColor: '#ffffff', minHeight: '380px' }}>
+                    <Paper withBorder p={isMobile ? 'sm' : 'lg'} radius="md" style={{ backgroundColor: '#ffffff', minHeight: isMobile ? '280px' : '380px' }}>
                       <Text size="sm" fw={700} c="dimmed" tt="uppercase" mb="lg" style={{ letterSpacing: '0.05em' }}>
                         Visualização Analítica do Relatório
                       </Text>
                       
                       {chartData.length === 0 ? (
-                        <Center style={{ height: '300px' }}>
+                        <Center style={{ height: isMobile ? '200px' : '300px' }}>
                           <Text size="xs" c="dimmed" fs="italic">Não há dados suficientes ou colunas numéricas disponíveis para renderizar o gráfico.</Text>
                         </Center>
                       ) : (
-                        <Center style={{ width: '100%', minHeight: '320px' }}>
+                        <Center style={{ width: '100%', minHeight: isMobile ? '240px' : '320px' }}>
                           <div style={{ width: '100%', maxWidth: '720px', display: 'flex', justifyContent: 'center' }}>
                             {chartType === 'bar' && (
                               <BarChart
-                                h={320}
+                                h={isMobile ? 240 : 320}
                                 data={chartData}
                                 dataKey="name"
                                 series={[{ name: 'value', color: 'indigo.6' }]}
+                                xAxisProps={isMobile ? { interval: 'preserveStartEnd', tick: { fontSize: 10 } } : undefined}
                                 valueFormatter={(value) => new Intl.NumberFormat('pt-BR').format(value)}
                                 style={{ width: '100%' }}
                               />
                             )}
                             {chartType === 'line' && (
                               <LineChart
-                                h={320}
+                                h={isMobile ? 240 : 320}
                                 data={chartData}
                                 dataKey="name"
                                 series={[{ name: 'value', color: 'indigo.6' }]}
                                 curveType="monotone"
+                                xAxisProps={isMobile ? { interval: 'preserveStartEnd', tick: { fontSize: 10 } } : undefined}
                                 valueFormatter={(value) => new Intl.NumberFormat('pt-BR').format(value)}
                                 style={{ width: '100%' }}
                               />
                             )}
                             {chartType === 'area' && (
                               <AreaChart
-                                h={320}
+                                h={isMobile ? 240 : 320}
                                 data={chartData}
                                 dataKey="name"
                                 series={[{ name: 'value', color: 'indigo.6' }]}
                                 curveType="monotone"
+                                xAxisProps={isMobile ? { interval: 'preserveStartEnd', tick: { fontSize: 10 } } : undefined}
                                 valueFormatter={(value) => new Intl.NumberFormat('pt-BR').format(value)}
                                 style={{ width: '100%' }}
                               />
@@ -623,7 +642,7 @@ const ReportResultsPage: React.FC<ReportResultsPageProps> = ({ filterId }) => {
                                 data={chartData}
                                 withTooltip
                                 tooltipDataSource="segment"
-                                size={240}
+                                size={isMobile ? 190 : 240}
                               />
                             )}
                             {chartType === 'donut' && (
@@ -631,7 +650,7 @@ const ReportResultsPage: React.FC<ReportResultsPageProps> = ({ filterId }) => {
                                 data={chartData}
                                 withTooltip
                                 tooltipDataSource="segment"
-                                size={240}
+                                size={isMobile ? 190 : 240}
                                 thickness={25}
                               />
                             )}

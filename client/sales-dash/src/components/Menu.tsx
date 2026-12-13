@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { AppShell, NavLink, Text, Group, Button, Tooltip, Burger, Badge } from '@mantine/core';
-import { useDisclosure, useMediaQuery } from '@mantine/hooks';
+import { AppShell, NavLink, Text, Group, Button, Tooltip, Burger, Badge, ActionIcon } from '@mantine/core';
+import { useDisclosure } from '@mantine/hooks';
+import { useResponsive } from '../hooks/useResponsive';
 import { useBuildInfo } from '../contexts/BuildInfoContext';
 import { useFeatureFlags } from '../contexts/FeatureFlagsContext';
 import { FEATURE_FLAGS } from '../constants/featureFlags';
@@ -54,7 +55,7 @@ const Menu: React.FC<MenuProps> = ({ children }) => {
   const [canAccessPowerBiScrape, setCanAccessPowerBiScrape] = useState<boolean>(false);
   const [currentPath, setCurrentPath] = useState(window.location.hash || '#/home');
   const [opened, { toggle, close }] = useDisclosure();
-  const isMobile = useMediaQuery('(max-width: 62em)', false);
+  const { isTabletOrBelow: isMobile } = useResponsive();
   const { buildInfo } = useBuildInfo();
   const { isFeatureEnabled } = useFeatureFlags();
   const [usersMenuOpened, setUsersMenuOpened] = useState(
@@ -237,6 +238,8 @@ const Menu: React.FC<MenuProps> = ({ children }) => {
     };
   };
 
+  const totalMobileNotifications = pendingSurveyCount + pendingCount + pendingHelpdeskCount;
+
   return (
     <AppShell
       header={{ height: 60, collapsed: !isMobile }}
@@ -245,7 +248,7 @@ const Menu: React.FC<MenuProps> = ({ children }) => {
         breakpoint: 'md',
         collapsed: { mobile: !opened },
       }}
-      padding="md"
+      padding={{ base: 'xs', md: 'md' }}
     >
       <AppShell.Header 
         style={{ 
@@ -255,20 +258,32 @@ const Menu: React.FC<MenuProps> = ({ children }) => {
           alignItems: 'center' 
         }}
       >
-        <Group h="100%" px="md" style={{ width: '100%', justifyContent: 'space-between' }}>
-          <Group>
+        <Group h="100%" px="md" style={{ width: '100%', justifyContent: 'space-between' }} wrap="nowrap">
+          <Group gap="sm" wrap="nowrap" style={{ minWidth: 0 }}>
             <Burger
               opened={opened}
               onClick={toggle}
               hiddenFrom="md"
               size="sm"
               color="#d1d5db"
+              aria-label="Abrir menu de navegação"
             />
-            <Text size="lg" fw={700} hiddenFrom="md" c="white">
+            <Text size="lg" fw={700} hiddenFrom="md" c="white" truncate="end">
               Painel de Vendas
             </Text>
           </Group>
-          {/* Header can contain profile or other info later */}
+          {totalMobileNotifications > 0 && (
+            <Badge
+              size="sm"
+              color="red"
+              variant="filled"
+              style={{ cursor: 'pointer', flexShrink: 0 }}
+              onClick={toggle}
+              aria-label={`${totalMobileNotifications} pendências no menu`}
+            >
+              {totalMobileNotifications}
+            </Badge>
+          )}
         </Group>
       </AppShell.Header>
       <AppShell.Navbar 
@@ -318,7 +333,21 @@ const Menu: React.FC<MenuProps> = ({ children }) => {
                 active={currentPath === '#/users' || currentPath === '#/users/tree'}
                 color="red"
                 variant="filled"
-                rightSection={usersMenuOpened ? <IconChevronDown size={16} /> : <IconChevronRight size={16} />}
+                rightSection={
+                  <ActionIcon
+                    variant="transparent"
+                    color="gray"
+                    size="sm"
+                    data-testid="toggle-users-submenu"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      setUsersMenuOpened((prev) => !prev);
+                    }}
+                  >
+                    {usersMenuOpened ? <IconChevronDown size={16} color="#d1d5db" /> : <IconChevronRight size={16} color="#d1d5db" />}
+                  </ActionIcon>
+                }
                 onClick={() => {
                   setUsersMenuOpened(!usersMenuOpened);
                   if (opened) close();
@@ -456,7 +485,21 @@ const Menu: React.FC<MenuProps> = ({ children }) => {
                 active={currentPath === '#/teams' || currentPath === '#/teams/calendar'}
                 color="red"
                 variant="filled"
-                rightSection={teamsMenuOpened ? <IconChevronDown size={16} /> : <IconChevronRight size={16} />}
+                rightSection={
+                  <ActionIcon
+                    variant="transparent"
+                    color="gray"
+                    size="sm"
+                    data-testid="toggle-teams-submenu"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      setTeamsMenuOpened((prev) => !prev);
+                    }}
+                  >
+                    {teamsMenuOpened ? <IconChevronDown size={16} color="#d1d5db" /> : <IconChevronRight size={16} color="#d1d5db" />}
+                  </ActionIcon>
+                }
                 onClick={() => {
                   setTeamsMenuOpened(!teamsMenuOpened);
                   if (opened) close();
@@ -854,8 +897,10 @@ const Menu: React.FC<MenuProps> = ({ children }) => {
             variant="filled"
             rightSection={myUserMenuOpened ? <IconChevronDown size={16} /> : <IconChevronRight size={16} />}
             onClick={(e) => {
-              // Toggle accordion if already on one of the children or clicking to expand
-              setMyUserMenuOpened(!myUserMenuOpened);
+              if (isMobile) {
+                e.preventDefault();
+              }
+              setMyUserMenuOpened((prev) => !prev);
             }}
           />
           {myUserMenuOpened && (

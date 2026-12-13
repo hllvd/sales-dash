@@ -1,8 +1,10 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { Title, Button, Table, ActionIcon, Group, Text, MultiSelect, Checkbox, Switch, Divider } from '@mantine/core';
+import { Title, Button, Table, ActionIcon, Group, Text, MultiSelect, Checkbox, Switch, Divider, Stack, Paper, SimpleGrid } from '@mantine/core';
 import { IconEdit, IconTrash, IconPlus, IconUpload, IconSettings } from '@tabler/icons-react';
 import './ContractsPage.css';
 import Menu from './Menu';
+import { useResponsive } from '../hooks/useResponsive';
+import MobileFilterPanel from '../shared/MobileFilterPanel';
 import ContractForm from './ContractForm';
 import BulkImportModal from './BulkImportModal';
 import StandardModal from '../shared/StandardModal';
@@ -73,6 +75,7 @@ const MULTI_SELECT_STYLES = {
 };
 
 const ContractsPage: React.FC = () => {
+  const { isMobile } = useResponsive();
   // Track latest API request to prevent race conditions
   const requestCountRef = useRef(0);
 
@@ -496,6 +499,20 @@ const ContractsPage: React.FC = () => {
 
           {error && <div className="contracts-error">{error}</div>}
 
+          <MobileFilterPanel
+            activeCount={
+              (filterUserIds.length > 0 ? 1 : 0) +
+              (filterTeamIds.length > 0 ? 1 : 0) +
+              (filterMatriculas.length > 0 ? 1 : 0) +
+              (filterStartDate ? 1 : 0) +
+              (filterEndDate ? 1 : 0) +
+              (filterContractNumber.trim() ? 1 : 0) +
+              (filterShowUnassigned !== 'all' ? 1 : 0) +
+              (filterStatuses.length > 0 ? 1 : 0) +
+              (filterSegments.length > 0 ? 1 : 0) +
+              (filterCustomerName.trim() ? 1 : 0)
+            }
+          >
           <div className="contracts-filters">
         <div className="filter-group">
           <label htmlFor="filterUsers">Usuários</label>
@@ -713,6 +730,7 @@ const ContractsPage: React.FC = () => {
           </button>
         )}
       </div>
+      </MobileFilterPanel>
 
       {loading ? (
         <div className="contracts-loading">
@@ -740,7 +758,64 @@ const ContractsPage: React.FC = () => {
             showBottomControls={false}
           />
 
+          {isMobile ? (
+            <Stack gap="sm" mb="md" data-testid="contracts-mobile-list">
+              {paginatedContracts.map((contract) => (
+                <Paper key={contract.id} withBorder radius="md" p="sm" shadow="xs" style={{ backgroundColor: '#ffffff' }}>
+                  <Stack gap={6}>
+                    <Group justify="space-between" align="flex-start" wrap="wrap" gap="xs">
+                      <Text fw={700} size="sm" c="dark">#{contract.contractNumber}</Text>
+                      <ContractStatusBadge
+                        status={contract.status}
+                        rawStatus={contract.rawStatus}
+                        isRemappedToAwaitingPayment={contract.isRemappedToAwaitingPayment}
+                      />
+                    </Group>
+                    <Text size="sm" fw={500} c="dark" style={{ overflowWrap: 'anywhere' }}>
+                      {normalizeName(contract.customerName) || 'Cliente não informado'}
+                    </Text>
+                    <Text size="xs" c="dimmed">
+                      Consultor: {normalizeName(contract.userName) || 'Não atribuído'} {contract.teamName ? `• ${contract.teamName}` : ''}
+                    </Text>
+                    <SimpleGrid cols={2} spacing="xs">
+                      <div>
+                        <Text size="xs" c="dimmed">Valor Total</Text>
+                        <Text size="sm" fw={700} c="blue.7">{formatCurrency(contract.totalAmount)}</Text>
+                      </div>
+                      <div>
+                        <Text size="xs" c="dimmed">Data Início</Text>
+                        <Text size="sm" fw={500} c="dark">{formatDate(contract.contractStartDate)}</Text>
+                      </div>
+                    </SimpleGrid>
+                    <Group gap="xs" mt={4} style={{ borderTop: '1px solid #f3f4f6', paddingTop: 8 }}>
+                      <Button
+                        size="sm"
+                        variant="light"
+                        color="blue"
+                        leftSection={<IconEdit size={16} />}
+                        onClick={() => handleEditClick(contract)}
+                        style={{ flex: 1, minHeight: 40 }}
+                      >
+                        Editar
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="light"
+                        color="red"
+                        leftSection={<IconTrash size={16} />}
+                        onClick={() => handleDeleteClick(contract.id)}
+                        style={{ flex: 1, minHeight: 40 }}
+                      >
+                        Excluir
+                      </Button>
+                    </Group>
+                  </Stack>
+                </Paper>
+              ))}
+            </Stack>
+          ) : (
           <div className="contracts-table-container">
+            <Table.ScrollContainer minWidth={900}>
             <Table striped highlightOnHover>
             <Table.Thead>
               <Table.Tr>
@@ -806,7 +881,9 @@ const ContractsPage: React.FC = () => {
               ))}
             </Table.Tbody>
           </Table>
+          </Table.ScrollContainer>
         </div>
+          )}
 
         <Pagination
           currentPage={currentPage}

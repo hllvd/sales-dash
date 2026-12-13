@@ -16,6 +16,7 @@ import {
   CalendarContractPreviewResponse, AdjustTeamBoundaryRequest, AssignUserTeamRequest
 } from '../services/apiService';
 import { useCurrentUser } from '../contexts/CurrentUserContext';
+import { useResponsive } from '../hooks/useResponsive';
 import { normalizeName } from '../utils/normalization';
 import './TeamCalendarPage.css';
 
@@ -94,6 +95,7 @@ const TeamCalendarPage: React.FC = () => {
   const [loadingAvailableTeams, setLoadingAvailableTeams] = useState(false);
 
   // Wizard Modal state
+  const { isMobile } = useResponsive();
   const [wizardOpen, setWizardOpen] = useState(false);
   const [wizardStep, setWizardStep] = useState(0);
   const [wizardSelectedTeamId, setWizardSelectedTeamId] = useState<string | null>(null);
@@ -614,7 +616,7 @@ const TeamCalendarPage: React.FC = () => {
   useEffect(() => {
     if (!draggingBoundary) return;
 
-    const handleMouseMove = (e: MouseEvent) => {
+    const handlePointerMove = (e: PointerEvent) => {
       if (!timelineTrackRef.current || !timelineScale) return;
       const rect = timelineTrackRef.current.getBoundingClientRect();
       const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
@@ -627,7 +629,7 @@ const TeamCalendarPage: React.FC = () => {
       setDraggingBoundary(prev => (prev ? { ...prev, currentDate: targetDate } : null));
     };
 
-    const handleMouseUp = () => {
+    const handlePointerUp = () => {
       if (draggingBoundary && selectedUser) {
         const older = selectedUser.teamHistory[draggingBoundary.olderIndex];
         const newer = selectedUser.teamHistory[draggingBoundary.newerIndex];
@@ -639,11 +641,13 @@ const TeamCalendarPage: React.FC = () => {
       }
     };
 
-    window.addEventListener('mousemove', handleMouseMove);
-    window.addEventListener('mouseup', handleMouseUp);
+    window.addEventListener('pointermove', handlePointerMove);
+    window.addEventListener('pointerup', handlePointerUp);
+    window.addEventListener('pointercancel', handlePointerUp);
     return () => {
-      window.removeEventListener('mousemove', handleMouseMove);
-      window.removeEventListener('mouseup', handleMouseUp);
+      window.removeEventListener('pointermove', handlePointerMove);
+      window.removeEventListener('pointerup', handlePointerUp);
+      window.removeEventListener('pointercancel', handlePointerUp);
     };
   }, [draggingBoundary, timelineScale, selectedUser, openAdjustmentModal]);
 
@@ -687,14 +691,25 @@ const TeamCalendarPage: React.FC = () => {
               className="team-calendar-users-search"
             />
 
-            <SegmentedControl
-              fullWidth
-              size="xs"
-              value={levelFilter}
-              onChange={setLevelFilter}
-              data={levelFilterOptions}
-              className="team-calendar-level-filters"
-            />
+            {isMobile ? (
+              <Select
+                size="sm"
+                value={levelFilter}
+                onChange={(val) => val && setLevelFilter(val)}
+                data={levelFilterOptions}
+                allowDeselect={false}
+                className="team-calendar-level-filters"
+              />
+            ) : (
+              <SegmentedControl
+                fullWidth
+                size="xs"
+                value={levelFilter}
+                onChange={setLevelFilter}
+                data={levelFilterOptions}
+                className="team-calendar-level-filters"
+              />
+            )}
 
             {loading ? (
               <Stack align="center" py="xl">
@@ -1000,8 +1015,8 @@ const TeamCalendarPage: React.FC = () => {
                             className={`team-calendar-boundary-handle ${
                               isCurrentlyDragging ? 'dragging' : ''
                             }`}
-                            style={{ left: `${posPercent}%` }}
-                            onMouseDown={e => handleBoundaryMouseDown(e, idx, idx + 1)}
+                            style={{ left: `${posPercent}%`, touchAction: 'none' }}
+                            onPointerDown={e => handleBoundaryMouseDown(e as unknown as React.MouseEvent, idx, idx + 1)}
                             onClick={() =>
                               openAdjustmentModal(selectedUser, item, nextItem, boundaryDate)
                             }
@@ -1125,6 +1140,7 @@ const TeamCalendarPage: React.FC = () => {
         <Modal
           opened={wizardOpen}
           onClose={() => !wizardSaving && setWizardOpen(false)}
+          fullScreen={isMobile}
           title={
             <Group gap="xs">
               <IconArrowsRightLeft size={22} color="#111827" />
@@ -1134,7 +1150,7 @@ const TeamCalendarPage: React.FC = () => {
             </Group>
           }
           size={860}
-          centered
+          centered={!isMobile}
         >
           <div className="team-calendar-wizard-modal">
             {selectedUser && (
@@ -1159,6 +1175,7 @@ const TeamCalendarPage: React.FC = () => {
 
             <Stepper
               active={wizardStep}
+              orientation={isMobile ? 'vertical' : 'horizontal'}
               onStepClick={step => {
                 if (step === 2 && selectedUser && wizardStartDate) {
                   fetchWizardPreview(selectedUser.userId, wizardStartDate);

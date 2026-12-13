@@ -37,9 +37,38 @@
 }
 
 @media (max-width: 768px) {
+  .career-plan-container {
+    padding: 8px;
+  }
+
+  .career-plan-header {
+    margin-bottom: 16px;
+    gap: 12px;
+  }
+
   .career-plan-level-progression {
     grid-template-columns: 1fr;
+    gap: 12px;
   }
+
+  .rt-interactive-cell {
+    min-width: 40px;
+    min-height: 38px;
+    padding: 6px 10px;
+  }
+
+  .rt-interactive-cell-rt {
+    width: 40px;
+    height: 40px;
+    padding: 6px;
+  }
+}
+
+.rt-sticky-col {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  box-shadow: 2px 0 4px rgba(0, 0, 0, 0.06);
 }
 
 .career-plan-card {

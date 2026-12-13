@@ -23,12 +23,14 @@ import {
   IconEdit, 
   IconTrash
 } from '@tabler/icons-react';
+import { useResponsive } from '../../hooks/useResponsive';
 import Menu from '../Menu';
 import { getReportViews, deleteReportView, ReportView } from '../../services/reportViewService';
 import StandardModal from '../../shared/StandardModal';
 import { notifications } from '@mantine/notifications';
 
 const ViewsListPage: React.FC = () => {
+  const { isMobile } = useResponsive();
   const [views, setViews] = useState<ReportView[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -110,11 +112,11 @@ const ViewsListPage: React.FC = () => {
     });
 
     return (
-      <Card key={view.viewId} shadow="sm" padding="lg" radius="md" withBorder mb="md" style={{ backgroundColor: '#ffffff' }}>
-        <Group justify="space-between" mb="xs">
-          <Group>
+      <Card key={view.viewId} shadow="sm" padding={isMobile ? 'sm' : 'lg'} radius="md" withBorder mb="md" style={{ backgroundColor: '#ffffff' }}>
+        <Group justify="space-between" mb="xs" wrap="wrap" gap="xs">
+          <Group gap="xs" wrap="wrap" style={{ flex: 1, minWidth: 0 }}>
             {view.scope === 'shared' ? <IconUsers size={20} color="#4f46e5" /> : <IconLock size={20} color="gray" />}
-            <Text fw={600} size="lg" style={{ color: '#1c1c1e' }}>{view.name}</Text>
+            <Text fw={600} size={isMobile ? 'md' : 'lg'} style={{ color: '#1c1c1e', overflowWrap: 'anywhere' }}>{view.name}</Text>
             <Badge color={view.scope === 'shared' ? 'indigo' : 'gray'} variant="light">
               {view.scope === 'shared' ? 'Compartilhado' : 'Privado'}
             </Badge>
@@ -127,19 +129,19 @@ const ViewsListPage: React.FC = () => {
           
           <Group gap="xs">
             <Tooltip label="Abrir Dashboard">
-              <ActionIcon variant="light" color="indigo" onClick={() => window.location.hash = `#/views/${view.viewId}`}>
+              <ActionIcon variant="light" color="indigo" size={isMobile ? 'lg' : 'md'} onClick={() => window.location.hash = `#/views/${view.viewId}`}>
                 <IconPlayerPlay size={18} />
               </ActionIcon>
             </Tooltip>
             {canEditDelete && (
               <>
                 <Tooltip label="Editar Layout">
-                  <ActionIcon variant="light" color="blue" onClick={() => window.location.hash = `#/views/${view.viewId}/edit`}>
+                  <ActionIcon variant="light" color="blue" size={isMobile ? 'lg' : 'md'} onClick={() => window.location.hash = `#/views/${view.viewId}/edit`}>
                     <IconEdit size={18} />
                   </ActionIcon>
                 </Tooltip>
                 <Tooltip label="Excluir Dashboard">
-                  <ActionIcon variant="light" color="red" onClick={() => setDeleteConfirm(view.viewId)}>
+                  <ActionIcon variant="light" color="red" size={isMobile ? 'lg' : 'md'} onClick={() => setDeleteConfirm(view.viewId)}>
                     <IconTrash size={18} />
                   </ActionIcon>
                 </Tooltip>
@@ -163,31 +165,32 @@ const ViewsListPage: React.FC = () => {
 
   return (
     <Menu>
-      <div style={{ padding: '20px', maxWidth: '1000px', margin: '0 auto' }}>
-        <Group justify="space-between" align="flex-start" mb="xl">
+      <div style={{ padding: isMobile ? '8px' : '20px', maxWidth: '1000px', margin: '0 auto' }}>
+        <Group justify="space-between" align="flex-start" mb={isMobile ? 'md' : 'xl'} wrap="wrap" gap="sm">
           <Stack gap={2}>
-            <Title order={2} style={{ color: '#1c1c1e', fontWeight: 700 }}>Dashboards (Views Engine)</Title>
+            <Title order={2} style={{ color: '#1c1c1e', fontWeight: 700, fontSize: isMobile ? '1.35rem' : undefined }}>Dashboards (Views Engine)</Title>
             <Text size="sm" c="dimmed">Compile múltiplos relatórios analíticos em painéis de linhas e colunas customizados.</Text>
           </Stack>
           {isSuperadmin && (
-            <Button leftSection={<IconPlus size={16} />} color="indigo" onClick={() => window.location.hash = '#/views/new'}>
+            <Button leftSection={<IconPlus size={16} />} color="indigo" fullWidth={isMobile} onClick={() => window.location.hash = '#/views/new'}>
               Novo Dashboard
             </Button>
           )}
         </Group>
 
-        <Group mb="xl" style={{ display: 'flex' }}>
+        <Stack gap="sm" mb={isMobile ? 'md' : 'xl'} style={isMobile ? undefined : { flexDirection: 'row', alignItems: 'center' }}>
           <TextInput
             placeholder="Buscar dashboards..."
             leftSection={<IconSearch size={16} />}
             value={search}
             onChange={(e) => setSearch(e.currentTarget.value)}
-            style={{ flex: 1 }}
+            style={{ flex: 1, width: isMobile ? '100%' : undefined }}
             size="sm"
           />
           <SegmentedControl
             value={scopeFilter}
             onChange={setScopeFilter}
+            fullWidth={isMobile}
             data={[
               { label: 'Todos', value: 'all' },
               { label: 'Compartilhados', value: 'shared' },
@@ -195,7 +198,7 @@ const ViewsListPage: React.FC = () => {
             ]}
             size="sm"
           />
-        </Group>
+        </Stack>
 
         {loading ? (
           <Center mt="xl"><Loader color="indigo" /></Center>

@@ -60,6 +60,7 @@
   align-items: flex-start;
   gap: 20px;
   padding: 16px 0;
+  cursor: pointer;
 }
 
 .preferences-item:first-of-type {
@@ -72,6 +73,7 @@
 
 .preferences-item-info {
   flex: 1;
+  min-width: 0;
 }
 
 .preferences-item-title {

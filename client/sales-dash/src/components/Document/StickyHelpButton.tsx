@@ -2,8 +2,10 @@ import React, { useState, useEffect } from 'react';
 import { ActionIcon, Tooltip } from '@mantine/core';
 import { IconHelp } from '@tabler/icons-react';
 import { HelpdeskModal } from './HelpdeskModal';
+import { useResponsive } from '../../hooks/useResponsive';
 
 export const StickyHelpButton: React.FC = () => {
+  const { isTabletOrBelow } = useResponsive();
   const [modalOpen, setModalOpen] = useState(false);
   const [userRole, setUserRole] = useState<string>('');
 
@@ -62,8 +64,9 @@ export const StickyHelpButton: React.FC = () => {
       <div
         style={{
           position: 'fixed',
-          top: 18,
-          right: 22,
+          top: isTabletOrBelow ? undefined : 18,
+          bottom: isTabletOrBelow ? 20 : undefined,
+          right: isTabletOrBelow ? 16 : 22,
           zIndex: 1000,
           transition: 'all 0.3s ease',
           boxShadow: '0 4px 12px rgba(9, 105, 218, 0.3)',

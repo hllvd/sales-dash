@@ -1,5 +1,6 @@
 import React from 'react';
 import { Modal, Title, Group } from '@mantine/core';
+import { useResponsive } from '../hooks/useResponsive';
 
 interface StandardModalProps {
   isOpen: boolean;
@@ -10,6 +11,7 @@ interface StandardModalProps {
   size?: 'sm' | 'md' | 'lg' | 'xl';
   className?: string; // Optional class for the body/form container
   headerActions?: React.ReactNode; // Optional actions to place in the header next to close button
+  mobileFullScreen?: boolean;
 }
 
 const StandardModal: React.FC<StandardModalProps> = ({
@@ -21,37 +23,42 @@ const StandardModal: React.FC<StandardModalProps> = ({
   size = 'md',
   className = 'premium-light-form',
   headerActions,
+  mobileFullScreen = true,
 }) => {
+  const { isMobile } = useResponsive();
+  const isFullScreen = mobileFullScreen && isMobile;
+
   return (
     <Modal
       opened={isOpen}
       onClose={onClose}
+      fullScreen={isFullScreen}
       title={
-        <Group justify="space-between" style={{ width: '100%' }}>
-          <Title order={3} style={{ color: '#1c1c1e', fontWeight: 700 }}>
+        <Group justify="space-between" wrap="wrap" gap="xs" style={{ width: '100%' }}>
+          <Title order={3} style={{ color: '#1c1c1e', fontWeight: 700, fontSize: isMobile ? '1.1rem' : undefined }}>
             {title}
           </Title>
-          {headerActions && <div style={{ marginRight: '16px' }}>{headerActions}</div>}
+          {headerActions && <div style={{ marginRight: isMobile ? '0' : '16px' }}>{headerActions}</div>}
         </Group>
       }
       size={size}
       styles={{
         content: {
-          border: '1px solid #e9ecef',
-          borderRadius: '12px',
-          boxShadow: '0 10px 40px rgba(0, 0, 0, 0.08)',
+          border: isFullScreen ? 'none' : '1px solid #e9ecef',
+          borderRadius: isFullScreen ? 0 : '12px',
+          boxShadow: isFullScreen ? 'none' : '0 10px 40px rgba(0, 0, 0, 0.08)',
           backgroundColor: '#ffffff',
         },
         header: {
           borderBottom: '1px solid #f3f4f6',
           paddingBottom: '12px',
-          marginBottom: '16px',
+          marginBottom: isMobile ? '12px' : '16px',
           backgroundColor: '#ffffff',
         },
         body: {
           backgroundColor: '#ffffff',
           color: '#1c1c1e',
-          padding: '24px',
+          padding: isMobile ? '16px' : '24px',
         }
       }}
     >
@@ -59,11 +66,16 @@ const StandardModal: React.FC<StandardModalProps> = ({
         {children}
         
         {footer && (
-          <Group justify="flex-end" mt="xl" style={{ 
-            paddingTop: '16px', 
-            borderTop: '1px solid #f3f4f6',
-            marginTop: '24px'
-          }}>
+          <Group
+            justify="flex-end"
+            mt="xl"
+            className="mobile-modal-footer"
+            style={{ 
+              paddingTop: '16px', 
+              borderTop: '1px solid #f3f4f6',
+              marginTop: isMobile ? '16px' : '24px'
+            }}
+          >
             {footer}
           </Group>
         )}

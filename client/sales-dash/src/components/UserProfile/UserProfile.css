@@ -398,6 +398,8 @@
   .profile-name-row,
   .profile-email-row {
     justify-content: center;
+    overflow-wrap: anywhere;
+    word-break: break-word;
   }
 
   .profile-meta-grid {
@@ -415,7 +417,23 @@
     width: 100%;
   }
 
-  .matriculas-table-container {
+  .edit-actions,
+  .password-toggle-row {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .stat-value {
+    font-size: 1.45rem !important;
+    word-break: break-word;
+  }
+
+  .user-profile-container .mantine-Paper-root {
+    padding: 14px !important;
+  }
+
+  .matriculas-table-container,
+  .classifications-table-container {
     overflow-x: auto;
     width: 100%;
     max-width: 100%;
@@ -423,7 +441,7 @@
     -webkit-overflow-scrolling: touch;
   }
 
-  .profile-data-table {
+  .matriculas-table-container .profile-data-table {
     min-width: 480px;
   }
 }
