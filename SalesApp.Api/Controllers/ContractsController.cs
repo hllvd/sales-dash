@@ -153,14 +153,11 @@ namespace SalesApp.Controllers
 
             if (page.HasValue && pageSize.HasValue)
             {
-                var (contracts, totalCount) = await _contractRepository.GetPagedAsync(
+                var (contracts, totalCount, aggregation) = await _contractRepository.GetPagedWithAggregationAsync(
                     page.Value, pageSize.Value, userId, groupId, startDate, endDate,
-                    contractNumber, showUnassigned, matricula, userEmail, scope, teamIds, userIds, statuses, isSuperAdmin, awaitingPayment, segments, customerName);
+                    contractNumber, showUnassigned, matricula, userEmail, scope, teamIds, userIds, statuses, isSuperAdmin, awaitingPayment, effectiveTreatUnpaid, segments, customerName);
 
                 var contractResponses = contracts.Select(c => MapToContractResponse(c, effectiveTreatUnpaid)).ToList();
-                var aggregation = await _contractRepository.GetAggregationAsync(
-                    userId, groupId, startDate, endDate, contractNumber, showUnassigned,
-                    matricula, userEmail, scope, teamIds, userIds, statuses, isSuperAdmin, awaitingPayment, effectiveTreatUnpaid, segments, customerName);
 
                 return Ok(new ApiResponse<PagedContractResponse>
                 {

@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using SalesApp.Data;
 using SalesApp.DTOs;
@@ -62,6 +63,21 @@ namespace SalesApp.Repositories
             List<string>? statuses = null, bool isSuperAdmin = false, bool? awaitingPayment = null, List<int>? userInternalIds = null,
             List<int>? segments = null, string? customerName = null)
         {
+            var baseQuery = BuildBaseFilteredQuery(
+                userId, groupId, startDate, endDate, contractNumber, showUnassigned, matriculaNumbers,
+                userEmail, teamIds, userIds, statuses, isSuperAdmin, awaitingPayment, userInternalIds,
+                segments, customerName);
+
+            return ApplyScopeFilter(baseQuery, scope);
+        }
+
+        private IQueryable<Contract> BuildBaseFilteredQuery(
+            Guid? userId = null, int? groupId = null, DateTime? startDate = null, DateTime? endDate = null,
+            string? contractNumber = null, bool? showUnassigned = null, List<string>? matriculaNumbers = null,
+            string? userEmail = null, List<int>? teamIds = null, List<Guid>? userIds = null,
+            List<string>? statuses = null, bool isSuperAdmin = false, bool? awaitingPayment = null, List<int>? userInternalIds = null,
+            List<int>? segments = null, string? customerName = null)
+        {
             var query = _context.Contracts
                 .AsNoTracking()
                 .Where(c => c.IsActive);
@@ -77,30 +93,6 @@ namespace SalesApp.Repositories
             {
                 var lowerStatuses = statuses.Select(s => s.ToLower()).ToList();
                 query = query.Where(c => lowerStatuses.Contains(c.ContractStatus.Name.ToLower()));
-            }
-
-            // Apply hierarchical data scope before any other filters
-            if (scope != null && !scope.IsGlobal)
-            {
-                // Sargable IN clauses for efficient filtering
-                query = query.Where(c => 
-                    (c.User != null && scope.AllowedUserIds.Contains(c.User.Id)) ||
-                    (!string.IsNullOrEmpty(c.TempMatricula) && scope.AllowedMatriculas.Contains(c.TempMatricula)) ||
-                    (c.Matricula != null && scope.AllowedMatriculas.Contains(c.Matricula.MatriculaNumber)) ||
-                    (scope.AllowedTeamIds.Count > 0 && c.UserInternalId != null && _context.UserTeams.Any(ut =>
-                        scope.AllowedTeamIds.Contains(ut.TeamId) &&
-                        ut.UserInternalId == c.UserInternalId.Value &&
-                        c.SaleStartDate.Date >= ut.StartDate.Date &&
-                        (ut.EndDate == null || c.SaleStartDate.Date <= ut.EndDate.Value.Date)
-                    )) ||
-                    (scope.AdminLinkedMatriculas.Count > 0 && (
-                        (!string.IsNullOrEmpty(c.TempMatricula) && scope.AdminLinkedMatriculas.Contains(c.TempMatricula)) ||
-                        (c.Matricula != null && scope.AdminLinkedMatriculas.Contains(c.Matricula.MatriculaNumber))
-                    ) && (
-                        c.UserInternalId == null ||
-                        (c.User != null && scope.AllowedUserIds.Contains(c.User.Id))
-                    ))
-                );
             }
             
             if (userId.HasValue)
@@ -201,13 +193,148 @@ namespace SalesApp.Repositories
             return query;
         }
 
+        private IQueryable<Contract> ApplyScopeFilter(IQueryable<Contract> baseQuery, UserScopeContext? scope)
+        {
+            if (scope == null || scope.IsGlobal)
+            {
+                return baseQuery;
+            }
+
+            if (scope.IsResolved)
+            {
+                var idBranches = new List<IQueryable<int>>();
+
+                if (scope.AllowedUserInternalIds.Count > 0)
+                {
+                    var allowedUserInternalIds = scope.AllowedUserInternalIds;
+                    idBranches.Add(_context.Contracts
+                        .AsNoTracking()
+                        .Where(c => c.IsActive && c.UserInternalId != null && allowedUserInternalIds.Contains(c.UserInternalId.Value))
+                        .Select(c => c.Id));
+                }
+
+                if (scope.AllowedMatriculaIds.Count > 0)
+                {
+                    var allowedMatriculaIds = scope.AllowedMatriculaIds;
+                    idBranches.Add(_context.Contracts
+                        .AsNoTracking()
+                        .Where(c => c.IsActive && c.MatriculaId != null && allowedMatriculaIds.Contains(c.MatriculaId.Value))
+                        .Select(c => c.Id));
+                }
+
+                if (scope.AllowedMatriculas.Count > 0)
+                {
+                    var allowedMatriculas = scope.AllowedMatriculas;
+                    idBranches.Add(_context.Contracts
+                        .AsNoTracking()
+                        .Where(c => c.IsActive && c.TempMatricula != null && c.TempMatricula != "" && allowedMatriculas.Contains(c.TempMatricula))
+                        .Select(c => c.Id));
+                }
+
+                if (scope.ExternalTeamTenures.Count > 0)
+                {
+                    var tenurePredicate = BuildExternalTeamTenurePredicate(scope.ExternalTeamTenures);
+                    idBranches.Add(_context.Contracts
+                        .AsNoTracking()
+                        .Where(c => c.IsActive)
+                        .Where(tenurePredicate)
+                        .Select(c => c.Id));
+                }
+
+                if (idBranches.Count == 0)
+                {
+                    return baseQuery.Where(c => false);
+                }
+
+                var combinedIds = idBranches[0];
+                for (int i = 1; i < idBranches.Count; i++)
+                {
+                    combinedIds = combinedIds.Union(idBranches[i]);
+                }
+
+                return baseQuery.Where(c => combinedIds.Contains(c.Id));
+            }
+
+            // Compatibility fallback for manually constructed UserScopeContext instances
+            return baseQuery.Where(c =>
+                (c.User != null && scope.AllowedUserIds.Contains(c.User.Id)) ||
+                (!string.IsNullOrEmpty(c.TempMatricula) && scope.AllowedMatriculas.Contains(c.TempMatricula)) ||
+                (c.Matricula != null && scope.AllowedMatriculas.Contains(c.Matricula.MatriculaNumber)) ||
+                (scope.AllowedTeamIds.Count > 0 && c.UserInternalId != null && _context.UserTeams.Any(ut =>
+                    scope.AllowedTeamIds.Contains(ut.TeamId) &&
+                    ut.UserInternalId == c.UserInternalId.Value &&
+                    c.SaleStartDate.Date >= ut.StartDate.Date &&
+                    (ut.EndDate == null || c.SaleStartDate.Date <= ut.EndDate.Value.Date)
+                )) ||
+                (scope.AdminLinkedMatriculas.Count > 0 && (
+                    (!string.IsNullOrEmpty(c.TempMatricula) && scope.AdminLinkedMatriculas.Contains(c.TempMatricula)) ||
+                    (c.Matricula != null && scope.AdminLinkedMatriculas.Contains(c.Matricula.MatriculaNumber))
+                ) && (
+                    c.UserInternalId == null ||
+                    (c.User != null && scope.AllowedUserIds.Contains(c.User.Id))
+                ))
+            );
+        }
+
+        private static Expression<Func<Contract, bool>> BuildExternalTeamTenurePredicate(IReadOnlyList<ExternalTeamTenure> tenures)
+        {
+            var param = Expression.Parameter(typeof(Contract), "c");
+            var userInternalIdProp = Expression.Property(param, nameof(Contract.UserInternalId));
+            var saleStartDateProp = Expression.Property(param, nameof(Contract.SaleStartDate));
+            var notNullCheck = Expression.NotEqual(userInternalIdProp, Expression.Constant(null, typeof(int?)));
+            var userInternalIdVal = Expression.Property(userInternalIdProp, nameof(Nullable<int>.Value));
+
+            Expression? body = null;
+            foreach (var tenure in tenures)
+            {
+                var userMatch = Expression.Equal(userInternalIdVal, Expression.Constant(tenure.UserInternalId));
+                var startMatch = Expression.GreaterThanOrEqual(saleStartDateProp, Expression.Constant(tenure.StartDate));
+
+                Expression dateMatch = startMatch;
+                if (tenure.EndDateExclusive.HasValue)
+                {
+                    var endMatch = Expression.LessThan(saleStartDateProp, Expression.Constant(tenure.EndDateExclusive.Value));
+                    dateMatch = Expression.AndAlso(startMatch, endMatch);
+                }
+
+                var clause = Expression.AndAlso(userMatch, dateMatch);
+                body = body == null ? clause : Expression.OrElse(body, clause);
+            }
+
+            var fullBody = body == null
+                ? (Expression)Expression.Constant(false)
+                : Expression.AndAlso(notNullCheck, body);
+
+            return Expression.Lambda<Func<Contract, bool>>(fullBody, param);
+        }
+
         private IOrderedQueryable<Contract> ApplyOrphanPriority(
             IQueryable<Contract> query, UserScopeContext? scope)
         {
             if (scope == null || scope.IsGlobal ||
-                (scope.AdminOwnedMatriculas.Count == 0 && scope.AdminLinkedMatriculas.Count == 0))
+                (scope.AdminOwnedMatriculas.Count == 0 && scope.AdminLinkedMatriculas.Count == 0 &&
+                 scope.AdminOwnedMatriculaIds.Count == 0 && scope.AdminLinkedMatriculaIds.Count == 0))
             {
                 return query.OrderByDescending(c => c.SaleStartDate).ThenByDescending(c => c.Id);
+            }
+
+            if (scope.IsResolved)
+            {
+                var ownedIds = scope.AdminOwnedMatriculaIds;
+                var linkedIds = scope.AdminLinkedMatriculaIds;
+                var ownedNums = scope.AdminOwnedMatriculas;
+                var linkedNums = scope.AdminLinkedMatriculas;
+
+                return query
+                    .OrderBy(c =>
+                        c.UserInternalId != null ? 3 :
+                        ((c.TempMatricula != null && ownedNums.Contains(c.TempMatricula)) ||
+                         (c.MatriculaId != null && ownedIds.Contains(c.MatriculaId.Value))) ? 0 :
+                        ((c.TempMatricula != null && linkedNums.Contains(c.TempMatricula)) ||
+                         (c.MatriculaId != null && linkedIds.Contains(c.MatriculaId.Value))) ? 1 : 2
+                    )
+                    .ThenByDescending(c => c.SaleStartDate)
+                    .ThenByDescending(c => c.Id);
             }
 
             var owned = scope.AdminOwnedMatriculas;
@@ -270,25 +397,142 @@ namespace SalesApp.Repositories
             var query = BuildFilteredQuery(userId, groupId, startDate, endDate, contractNumber, showUnassigned, matriculaNumbers, userEmail, scope, teamIds, userIds, statuses, isSuperAdmin, awaitingPayment, segments: segments, customerName: customerName);
 
             int totalCount = await query.CountAsync();
+            var items = await LoadPagedContractsAsync(query, scope, page, pageSize);
 
-            var items = await ApplyOrphanPriority(query, scope)
-                .Include(c => c.User!).ThenInclude(u => u.UserMatriculas)
-                .Include(c => c.User!).ThenInclude(u => u.UserTeams).ThenInclude(ut => ut.Team)
-                .Include(c => c.Matricula!).ThenInclude(m => m.UserMatriculas).ThenInclude(um => um.User).ThenInclude(u => u.UserTeams).ThenInclude(ut => ut.Team)
-                .Include(c => c.Group)
-                .Include(c => c.PV)
-                .Include(c => c.ContractStatus)
+            return (items, totalCount);
+        }
+
+        public async Task<(List<Contract> Items, int TotalCount, ContractAggregation Aggregation)> GetPagedWithAggregationAsync(int page, int pageSize, Guid? userId, int? groupId, DateTime? startDate, DateTime? endDate, string? contractNumber, bool? showUnassigned, List<string>? matriculaNumbers, string? userEmail, UserScopeContext? scope, List<int>? teamIds, List<Guid>? userIds, List<string>? statuses, bool isSuperAdmin, bool? awaitingPayment, bool treatUnpaidAsAwaiting, List<int>? segments, string? customerName)
+        {
+            var query = BuildFilteredQuery(userId, groupId, startDate, endDate, contractNumber, showUnassigned, matriculaNumbers, userEmail, scope, teamIds, userIds, statuses, isSuperAdmin, awaitingPayment, segments: segments, customerName: customerName);
+
+            var groupings = await query
+                .GroupBy(c => new
+                {
+                    StatusName = c.ContractStatus.Name,
+                    HasPayment = c.HasPayment
+                })
+                .Select(g => new StatusGrouping
+                {
+                    StatusName = g.Key.StatusName,
+                    HasPayment = g.Key.HasPayment,
+                    Count = g.Count(),
+                    TotalAmount = g.Sum(c => c.TotalAmount)
+                })
+                .ToListAsync();
+
+            int totalCount = groupings.Sum(g => g.Count);
+            var aggregation = CalculateAggregationFromGroupings(groupings, treatUnpaidAsAwaiting);
+            var items = totalCount == 0
+                ? new List<Contract>()
+                : await LoadPagedContractsAsync(query, scope, page, pageSize);
+
+            return (items, totalCount, aggregation);
+        }
+
+        private async Task<List<Contract>> LoadPagedContractsAsync(IQueryable<Contract> scopedQuery, UserScopeContext? scope, int page, int pageSize)
+        {
+            var pageIds = await ApplyOrphanPriority(scopedQuery, scope)
+                .Select(c => c.Id)
                 .Skip((page - 1) * pageSize)
                 .Take(pageSize)
                 .ToListAsync();
 
-            return (items, totalCount);
+            if (pageIds.Count == 0)
+            {
+                return new List<Contract>();
+            }
+
+            var contracts = await _context.Contracts
+                .AsNoTracking()
+                .Include(c => c.User)
+                .Include(c => c.Matricula)
+                .Include(c => c.Group)
+                .Include(c => c.PV)
+                .Include(c => c.ContractStatus)
+                .Where(c => pageIds.Contains(c.Id))
+                .ToListAsync();
+
+            await HydratePageCollectionsAsync(contracts);
+
+            var orderMap = new Dictionary<int, int>(pageIds.Count);
+            for (int i = 0; i < pageIds.Count; i++)
+            {
+                orderMap[pageIds[i]] = i;
+            }
+            contracts.Sort((a, b) => orderMap[a.Id].CompareTo(orderMap[b.Id]));
+
+            return contracts;
+        }
+
+        private async Task HydratePageCollectionsAsync(List<Contract> contracts)
+        {
+            var distinctUserInternalIds = contracts
+                .Where(c => c.UserInternalId.HasValue)
+                .Select(c => c.UserInternalId!.Value)
+                .Distinct()
+                .ToList();
+
+            var distinctMatriculaIds = contracts
+                .Where(c => c.MatriculaId.HasValue)
+                .Select(c => c.MatriculaId!.Value)
+                .Distinct()
+                .ToList();
+
+            if (distinctUserInternalIds.Count > 0)
+            {
+                var userMatriculas = await _context.UserMatriculas
+                    .AsNoTracking()
+                    .Include(um => um.Matricula)
+                    .Where(um => distinctUserInternalIds.Contains(um.UserInternalId))
+                    .ToListAsync();
+
+                var userTeams = await _context.UserTeams
+                    .AsNoTracking()
+                    .Include(ut => ut.Team)
+                    .Where(ut => distinctUserInternalIds.Contains(ut.UserInternalId))
+                    .ToListAsync();
+
+                var umByUser = userMatriculas.GroupBy(um => um.UserInternalId).ToDictionary(g => g.Key, g => g.ToList());
+                var utByUser = userTeams.GroupBy(ut => ut.UserInternalId).ToDictionary(g => g.Key, g => g.ToList());
+
+                foreach (var c in contracts)
+                {
+                    if (c.User != null)
+                    {
+                        c.User.UserMatriculas = umByUser.TryGetValue(c.User.InternalId, out var ums) ? ums : new List<UserMatricula>();
+                        c.User.UserTeams = utByUser.TryGetValue(c.User.InternalId, out var uts) ? uts : new List<UserTeam>();
+                    }
+                }
+            }
+
+            if (distinctMatriculaIds.Count > 0)
+            {
+                var matUserMatriculas = await _context.UserMatriculas
+                    .AsNoTracking()
+                    .Include(um => um.User)
+                    .ThenInclude(u => u.UserTeams)
+                    .ThenInclude(ut => ut.Team)
+                    .Where(um => distinctMatriculaIds.Contains(um.MatriculaId))
+                    .ToListAsync();
+
+                var umByMat = matUserMatriculas.GroupBy(um => um.MatriculaId).ToDictionary(g => g.Key, g => g.ToList());
+
+                foreach (var c in contracts)
+                {
+                    if (c.Matricula != null)
+                    {
+                        c.Matricula.UserMatriculas = umByMat.TryGetValue(c.Matricula.Id, out var ums) ? ums : new List<UserMatricula>();
+                    }
+                }
+            }
         }
 
         private class StatusGrouping
         {
             public string StatusName { get; set; } = string.Empty;
             public bool? HasPayment { get; set; }
+            public int Count { get; set; }
             public decimal TotalAmount { get; set; }
         }
 

@@ -295,6 +295,15 @@ namespace SalesApp.Api.Migrations
                     b.HasIndex("UserInternalId", "SaleStartDate")
                         .HasDatabaseName("IX_Contracts_UserInternalId_SaleStartDate");
 
+                    b.HasIndex("MatriculaId", "IsActive", "SaleStartDate")
+                        .HasDatabaseName("IX_Contracts_MatriculaId_IsActive_SaleStartDate");
+
+                    b.HasIndex("TempMatricula", "IsActive", "SaleStartDate")
+                        .HasDatabaseName("IX_Contracts_TempMatricula_IsActive_SaleStartDate");
+
+                    b.HasIndex("UserInternalId", "IsActive", "SaleStartDate")
+                        .HasDatabaseName("IX_Contracts_UserInternalId_IsActive_SaleStartDate");
+
                     b.ToTable("Contracts", (string)null);
                 });
 

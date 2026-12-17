@@ -793,39 +793,39 @@ namespace SalesApp.Controllers
             var scope = await _userScopeService.GetContractScopeAsync(User);
 
             // 1. All descendant user internal IDs
-            var candidateInternalIds = new HashSet<int>();
-            if (scope.AllowedUserIds != null && scope.AllowedUserIds.Count > 0)
-            {
-                var descendantInternalIds = await _context.Users
-                    .AsNoTracking()
-                    .Where(u => scope.AllowedUserIds.Contains(u.Id))
-                    .Select(u => u.InternalId)
-                    .ToListAsync();
+            var candidateInternalIds = new HashSet<int>(scope.AllowedUserInternalIds);
 
-                foreach (var id in descendantInternalIds)
-                {
-                    candidateInternalIds.Add(id);
-                }
-            }
-
-            // 2. Users whose contracts were closed in any team under admin's scope
-            if (scope.AllowedTeamIds != null && scope.AllowedTeamIds.Count > 0)
+            // 2. External users (not in hierarchy) whose contracts were closed in any team under admin's scope
+            if (scope.ExternalTeamTenures.Count > 0)
             {
-                var teamUserInternalIds = await _context.Contracts
+                var externalUserIds = scope.ExternalTeamTenures
+                    .Select(t => t.UserInternalId)
+                    .Distinct()
+                    .ToList();
+
+                // Fetch only distinct (UserInternalId, SaleStartDate) pairs for those specific external users
+                // using IX_Contracts_UserInternalId_IsActive_SaleStartDate, then match tenures in memory.
+                var externalContractDates = await _context.Contracts
                     .AsNoTracking()
-                    .Where(c => c.IsActive && c.UserInternalId != null && _context.UserTeams.Any(ut =>
-                        scope.AllowedTeamIds.Contains(ut.TeamId) &&
-                        ut.UserInternalId == c.UserInternalId.Value &&
-                        c.SaleStartDate.Date >= ut.StartDate.Date &&
-                        (ut.EndDate == null || c.SaleStartDate.Date <= ut.EndDate.Value.Date)
-                    ))
-                    .Select(c => c.UserInternalId!.Value)
+                    .Where(c => c.IsActive &&
+                                c.UserInternalId != null &&
+                                externalUserIds.Contains(c.UserInternalId.Value))
+                    .Select(c => new { UserInternalId = c.UserInternalId!.Value, c.SaleStartDate })
                     .Distinct()
                     .ToListAsync();
 
-                foreach (var id in teamUserInternalIds)
+                var tenuresByUser = scope.ExternalTeamTenures
+                    .GroupBy(t => t.UserInternalId)
+                    .ToDictionary(g => g.Key, g => g.ToList());
+
+                foreach (var row in externalContractDates)
                 {
-                    candidateInternalIds.Add(id);
+                    if (tenuresByUser.TryGetValue(row.UserInternalId, out var tenures) &&
+                        tenures.Any(t => row.SaleStartDate >= t.StartDate &&
+                                         (!t.EndDateExclusive.HasValue || row.SaleStartDate < t.EndDateExclusive.Value)))
+                    {
+                        candidateInternalIds.Add(row.UserInternalId);
+                    }
                 }
             }
 

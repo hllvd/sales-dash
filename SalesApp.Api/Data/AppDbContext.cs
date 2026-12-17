@@ -127,9 +127,12 @@ namespace SalesApp.Data
                 entity.HasIndex(e => new { e.IsActive, e.SaleStartDate }).HasDatabaseName("IX_Contracts_IsActive_SaleStartDate");
                 entity.HasIndex(e => e.UserInternalId).HasDatabaseName("IX_Contracts_UserInternalId");
                 entity.HasIndex(e => new { e.UserInternalId, e.SaleStartDate }).HasDatabaseName("IX_Contracts_UserInternalId_SaleStartDate");
+                entity.HasIndex(e => new { e.UserInternalId, e.IsActive, e.SaleStartDate }).HasDatabaseName("IX_Contracts_UserInternalId_IsActive_SaleStartDate");
                 entity.HasIndex(e => e.ContractStatusId).HasDatabaseName("IX_Contracts_ContractStatusId");
                 entity.HasIndex(e => e.MatriculaId).HasDatabaseName("IX_Contracts_MatriculaId");
+                entity.HasIndex(e => new { e.MatriculaId, e.IsActive, e.SaleStartDate }).HasDatabaseName("IX_Contracts_MatriculaId_IsActive_SaleStartDate");
                 entity.HasIndex(e => e.TempMatricula).HasDatabaseName("IX_Contracts_TempMatricula");
+                entity.HasIndex(e => new { e.TempMatricula, e.IsActive, e.SaleStartDate }).HasDatabaseName("IX_Contracts_TempMatricula_IsActive_SaleStartDate");
                 entity.Property(e => e.ContractNumber).IsRequired();
                 entity.Property(e => e.TotalAmount).HasColumnType("decimal(18,2)");
                 entity.Property(e => e.IsActive).HasDefaultValue(true);

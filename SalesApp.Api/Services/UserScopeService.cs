@@ -32,6 +32,7 @@ namespace SalesApp.Services
             if (roleIdClaim == "1")
             {
                 context.IsGlobal = true;
+                context.IsResolved = true;
                 return context;
             }
 
@@ -65,7 +66,8 @@ namespace SalesApp.Services
             // Traverse to gather all descendant distinct IDs including the admin themselves
             var allowedUserIds = new HashSet<Guid> { currentUserId };
             var allowedUserInternalIds = new HashSet<int>();
-            if (idToInternalId.TryGetValue(currentUserId, out var currentInternalId))
+            var hasCurrentInternalId = idToInternalId.TryGetValue(currentUserId, out var currentInternalId);
+            if (hasCurrentInternalId)
             {
                 allowedUserInternalIds.Add(currentInternalId);
             }
@@ -93,6 +95,7 @@ namespace SalesApp.Services
             }
 
             context.AllowedUserIds = allowedUserIds;
+            context.AllowedUserInternalIds = allowedUserInternalIds;
 
             // Fetch teams managed or owned by hierarchy members
             var allowedTeamIds = await _context.Teams
@@ -107,35 +110,56 @@ namespace SalesApp.Services
 
             context.AllowedTeamIds = new HashSet<int>(allowedTeamIds);
 
-            // Fetch Matricula numbers associated with these AllowedUserIds in ONE efficient query
+            // Fetch Matricula numbers and IDs associated with these AllowedUserInternalIds in ONE efficient query
             var now = DateTime.UtcNow;
-            
-            // Execute in batches if there are thousands of users, but usually it's fine for small/medium sets.
-            // Using Contains which translates directly to IN ( ... )
-            var allowedMatriculas = await _context.UserMatriculas
-                .AsNoTracking()
-                .Where(m => m.IsActive && 
-                            (m.EndDate == null || m.EndDate > now) &&
-                            allowedUserIds.Contains(m.User.Id))
-                .Select(m => m.Matricula.MatriculaNumber)
-                .Distinct()
-                .ToListAsync();
 
-            context.AllowedMatriculas = new HashSet<string>(allowedMatriculas);
+            var scopedMatriculas = allowedUserInternalIds.Count > 0
+                ? await _context.UserMatriculas
+                    .AsNoTracking()
+                    .Where(m => m.IsActive &&
+                                (m.EndDate == null || m.EndDate > now) &&
+                                allowedUserInternalIds.Contains(m.UserInternalId))
+                    .Select(m => new
+                    {
+                        m.MatriculaId,
+                        m.Matricula.MatriculaNumber,
+                        m.UserInternalId,
+                        m.IsOwner
+                    })
+                    .ToListAsync()
+                : new();
 
-            // Fetch Matricula numbers directly linked to the requesting admin (both owned and member)
-            var adminMatriculas = await _context.UserMatriculas
-                .AsNoTracking()
-                .Where(m => m.IsActive &&
-                            (m.EndDate == null || m.EndDate > now) &&
-                            m.User.Id == currentUserId)
-                .Select(m => new { m.Matricula.MatriculaNumber, m.IsOwner })
-                .Distinct()
-                .ToListAsync();
+            context.AllowedMatriculaIds = scopedMatriculas.Select(m => m.MatriculaId).ToHashSet();
+            context.AllowedMatriculas = scopedMatriculas.Select(m => m.MatriculaNumber).ToHashSet();
 
-            context.AdminOwnedMatriculas = new HashSet<string>(adminMatriculas.Where(m => m.IsOwner).Select(m => m.MatriculaNumber));
-            context.AdminLinkedMatriculas = new HashSet<string>(adminMatriculas.Select(m => m.MatriculaNumber));
+            if (hasCurrentInternalId)
+            {
+                var adminMatriculas = scopedMatriculas.Where(m => m.UserInternalId == currentInternalId).ToList();
+                context.AdminOwnedMatriculaIds = adminMatriculas.Where(m => m.IsOwner).Select(m => m.MatriculaId).ToHashSet();
+                context.AdminOwnedMatriculas = adminMatriculas.Where(m => m.IsOwner).Select(m => m.MatriculaNumber).ToHashSet();
+                context.AdminLinkedMatriculaIds = adminMatriculas.Select(m => m.MatriculaId).ToHashSet();
+                context.AdminLinkedMatriculas = adminMatriculas.Select(m => m.MatriculaNumber).ToHashSet();
+            }
 
+            if (context.AllowedTeamIds.Count > 0)
+            {
+                var externalTenures = await _context.UserTeams
+                    .AsNoTracking()
+                    .Where(ut => context.AllowedTeamIds.Contains(ut.TeamId) &&
+                                 !allowedUserInternalIds.Contains(ut.UserInternalId))
+                    .Select(ut => new { ut.UserInternalId, ut.StartDate, ut.EndDate })
+                    .ToListAsync();
+
+                context.ExternalTeamTenures = externalTenures
+                    .Select(ut => new ExternalTeamTenure(
+                        ut.UserInternalId,
+                        ut.StartDate.Date,
+                        ut.EndDate.HasValue ? ut.EndDate.Value.Date.AddDays(1) : (DateTime?)null))
+                    .Distinct()
+                    .ToList();
+            }
+
+            context.IsResolved = true;
             return context;
         }
     }

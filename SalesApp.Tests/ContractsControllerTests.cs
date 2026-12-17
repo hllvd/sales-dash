@@ -340,28 +340,9 @@ namespace SalesApp.Tests
             _mockUserScopeService.Setup(s => s.GetContractScopeAsync(It.IsAny<ClaimsPrincipal>()))
                 .ReturnsAsync(new UserScopeContext { IsGlobal = true });
 
-            _mockContractRepository.Setup(r => r.GetPagedAsync(
+            _mockContractRepository.Setup(r => r.GetPagedWithAggregationAsync(
                 It.IsAny<int>(),
                 It.IsAny<int>(),
-                It.IsAny<Guid?>(),
-                It.IsAny<int?>(),
-                It.IsAny<DateTime?>(),
-                It.IsAny<DateTime?>(),
-                It.IsAny<string?>(),
-                It.IsAny<bool?>(),
-                It.IsAny<List<string>?>(),
-                It.IsAny<string?>(),
-                It.IsAny<UserScopeContext?>(),
-                It.IsAny<List<int>?>(),
-                It.IsAny<List<Guid>?>(),
-                It.IsAny<List<string>?>(),
-                It.IsAny<bool>(),
-                It.IsAny<bool?>(),
-                It.IsAny<List<int>?>(),
-                It.IsAny<string?>()))
-                .ReturnsAsync((contracts, 4));
-
-            _mockContractRepository.Setup(r => r.GetAggregationAsync(
                 It.IsAny<Guid?>(),
                 It.IsAny<int?>(),
                 It.IsAny<DateTime?>(),
@@ -379,7 +360,7 @@ namespace SalesApp.Tests
                 It.IsAny<bool>(),
                 It.IsAny<List<int>?>(),
                 It.IsAny<string?>()))
-                .ReturnsAsync(new ContractAggregation());
+                .ReturnsAsync((contracts, 4, new ContractAggregation()));
 
             // Act
             var result = await _controller.GetContracts(page: 1, pageSize: 10, awaitingPayment: true);
@@ -417,28 +398,9 @@ namespace SalesApp.Tests
             _mockUserScopeService.Setup(s => s.GetContractScopeAsync(It.IsAny<ClaimsPrincipal>()))
                 .ReturnsAsync(new UserScopeContext { IsGlobal = true });
 
-            _mockContractRepository.Setup(r => r.GetPagedAsync(
+            _mockContractRepository.Setup(r => r.GetPagedWithAggregationAsync(
                 1,
                 10,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                It.IsAny<UserScopeContext?>(),
-                null,
-                null,
-                null,
-                true,
-                null,
-                segments,
-                customerName))
-                .ReturnsAsync((contracts, 0));
-
-            _mockContractRepository.Setup(r => r.GetAggregationAsync(
                 null,
                 null,
                 null,
@@ -456,18 +418,15 @@ namespace SalesApp.Tests
                 It.IsAny<bool>(),
                 segments,
                 customerName))
-                .ReturnsAsync(new ContractAggregation());
+                .ReturnsAsync((contracts, 0, new ContractAggregation()));
 
             // Act
             var result = await _controller.GetContracts(page: 1, pageSize: 10, segments: segments, customerName: customerName);
 
             // Assert
             result.Should().BeOfType<OkObjectResult>();
-            _mockContractRepository.Verify(r => r.GetPagedAsync(
+            _mockContractRepository.Verify(r => r.GetPagedWithAggregationAsync(
                 1, 10, null, null, null, null, null, null, null, null,
-                It.IsAny<UserScopeContext?>(), null, null, null, true, null, segments, customerName), Times.Once);
-            _mockContractRepository.Verify(r => r.GetAggregationAsync(
-                null, null, null, null, null, null, null, null,
                 It.IsAny<UserScopeContext?>(), null, null, null, true, null, It.IsAny<bool>(), segments, customerName), Times.Once);
         }
     }
