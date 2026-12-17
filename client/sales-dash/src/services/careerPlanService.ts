@@ -14,6 +14,7 @@ export interface CareerPlanRequirement {
   op: string
   passed: boolean
   progress: number
+  isAlternative?: boolean
 }
 
 export interface CareerPlanLevelSummary {
@@ -53,6 +54,7 @@ export interface CareerPlanEvaluation {
   targetLevel: CareerPlanLevelSummary | null
   hasTargetLevel: boolean
   hasRulesConfigured: boolean
+  allPassed?: boolean
   requirements: CareerPlanRequirement[]
   rawMetrics: CareerRawMetrics
 }
@@ -106,7 +108,10 @@ export interface CareerPlanConsultantSnapshot {
   salesGoal: number | null
   retentionTarget: number | null
   activeProduction12m: number
+  production12m?: number
   productionProgressPct: number
+  productionMet?: boolean
+  qualifiedViaRetentionRule?: boolean
   strictRetention15m: number
   calculatedAt: string
 }

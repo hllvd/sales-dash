@@ -124,6 +124,7 @@ export default defineConfig({
         'admin_create_user_gestor_defaults.spec.ts',
         'surveys_qa.spec.ts',
         'career_plan_progression.spec.ts',
+        'career_plan_alternative_retention_rule.spec.ts',
         'my_career_plan.spec.ts',
         'contract_rt_tracking.spec.ts',
         'helpdesk_faq_flow.spec.ts'

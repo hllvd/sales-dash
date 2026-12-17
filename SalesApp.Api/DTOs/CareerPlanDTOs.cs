@@ -15,6 +15,7 @@ namespace SalesApp.DTOs
         public string Op { get; set; } = string.Empty;
         public bool Passed { get; set; }
         public decimal Progress { get; set; }
+        public bool IsAlternative { get; set; }
     }
 
     public class CareerPlanLevelSummaryDto
@@ -57,6 +58,7 @@ namespace SalesApp.DTOs
         public CareerPlanLevelSummaryDto? TargetLevel { get; set; }
         public bool HasTargetLevel { get; set; }
         public bool HasRulesConfigured { get; set; }
+        public bool AllPassed { get; set; }
         public List<CareerPlanRequirementDto> Requirements { get; set; } = new();
         public CareerRawMetricsDto RawMetrics { get; set; } = new();
     }
@@ -102,7 +104,10 @@ namespace SalesApp.DTOs
         public decimal? SalesGoal { get; set; }
         public int? RetentionTarget { get; set; }
         public decimal ActiveProduction12m { get; set; }
+        public decimal Production12m { get; set; }
         public decimal ProductionProgressPct { get; set; }
+        public bool ProductionMet { get; set; }
+        public bool QualifiedViaRetentionRule { get; set; }
         public decimal StrictRetention15m { get; set; }
         public DateTime CalculatedAt { get; set; }
     }

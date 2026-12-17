@@ -215,6 +215,16 @@ export const CareerPlanEvaluationView: React.FC<CareerPlanEvaluationViewProps> =
             <Title order={3} style={{ color: '#1c1c1e', fontWeight: 700, fontSize: '18px' }}>
               Requisitos para Promoção
             </Title>
+            {evaluation.hasRulesConfigured && (
+              <Badge
+                color={evaluation.allPassed ? 'green' : 'gray'}
+                variant={evaluation.allPassed ? 'filled' : 'light'}
+                size="sm"
+                data-testid="career-plan-qualified-badge"
+              >
+                {evaluation.allPassed ? 'Qualificado' : 'Em progresso'}
+              </Badge>
+            )}
           </Group>
           {isSimulated && (
             <Badge color="yellow" variant="light" size="sm">
@@ -245,7 +255,14 @@ export const CareerPlanEvaluationView: React.FC<CareerPlanEvaluationViewProps> =
                   const progressPercent = Math.min(100, Math.round(req.progress * 100))
                   return (
                     <Table.Tr key={idx}>
-                      <Table.Td style={{ fontWeight: 600 }}>{req.label}</Table.Td>
+                      <Table.Td style={{ fontWeight: 600 }}>
+                        <span>{req.label}</span>
+                        {req.isAlternative && (
+                          <Badge size="xs" variant="light" color="cyan" ml={8}>
+                            OU (Alt. 84%)
+                          </Badge>
+                        )}
+                      </Table.Td>
                       <Table.Td>
                         <Badge size="sm" variant="dot" color="indigo">
                           {req.metric}

@@ -5,12 +5,35 @@
       "requirements": {
         "all": [
           {
-            "label": "Contratos comercializados (12 meses) ≥ Meta",
-            "metric": "commercializedContracts",
-            "windowMonths": 12,
-            "eligibility": { "minAgeMonths": 2 },
-            "op": ">=",
-            "value": { "ref": "targetLevel.salesGoal" }
+            "any": [
+              {
+                "label": "Contratos comercializados (12 meses) ≥ Meta",
+                "metric": "commercializedContracts",
+                "windowMonths": 12,
+                "eligibility": { "minAgeMonths": 2 },
+                "op": ">=",
+                "value": { "ref": "targetLevel.salesGoal" }
+              },
+              {
+                "all": [
+                  {
+                    "label": "Produção Anual (12 meses) ≥ Meta",
+                    "metric": "production",
+                    "windowMonths": 12,
+                    "op": ">=",
+                    "value": { "ref": "targetLevel.salesGoal" }
+                  },
+                  {
+                    "label": "Retenção 2 meses (12 meses) ≥ 84% da Meta",
+                    "metric": "commercializedContracts",
+                    "windowMonths": 12,
+                    "eligibility": { "minAgeMonths": 2 },
+                    "op": ">=",
+                    "value": { "ref": "targetLevel.salesGoal", "multiplier": 0.84 }
+                  }
+                ]
+              }
+            ]
           },
           {
             "label": "Retenção Estrita (15 meses)",
@@ -26,12 +49,35 @@
       "requirements": {
         "all": [
           {
-            "label": "Contratos comercializados (12 meses) ≥ Meta",
-            "metric": "commercializedContracts",
-            "windowMonths": 12,
-            "eligibility": { "minAgeMonths": 2 },
-            "op": ">=",
-            "value": { "ref": "targetLevel.salesGoal" }
+            "any": [
+              {
+                "label": "Contratos comercializados (12 meses) ≥ Meta",
+                "metric": "commercializedContracts",
+                "windowMonths": 12,
+                "eligibility": { "minAgeMonths": 2 },
+                "op": ">=",
+                "value": { "ref": "targetLevel.salesGoal" }
+              },
+              {
+                "all": [
+                  {
+                    "label": "Produção Anual (12 meses) ≥ Meta",
+                    "metric": "production",
+                    "windowMonths": 12,
+                    "op": ">=",
+                    "value": { "ref": "targetLevel.salesGoal" }
+                  },
+                  {
+                    "label": "Retenção 2 meses (12 meses) ≥ 84% da Meta",
+                    "metric": "commercializedContracts",
+                    "windowMonths": 12,
+                    "eligibility": { "minAgeMonths": 2 },
+                    "op": ">=",
+                    "value": { "ref": "targetLevel.salesGoal", "multiplier": 0.84 }
+                  }
+                ]
+              }
+            ]
           },
           {
             "label": "Retenção Estrita (15 meses)",
@@ -47,12 +93,35 @@
       "requirements": {
         "all": [
           {
-            "label": "Contratos comercializados (12 meses) ≥ Meta",
-            "metric": "commercializedContracts",
-            "windowMonths": 12,
-            "eligibility": { "minAgeMonths": 2 },
-            "op": ">=",
-            "value": { "ref": "targetLevel.salesGoal" }
+            "any": [
+              {
+                "label": "Contratos comercializados (12 meses) ≥ Meta",
+                "metric": "commercializedContracts",
+                "windowMonths": 12,
+                "eligibility": { "minAgeMonths": 2 },
+                "op": ">=",
+                "value": { "ref": "targetLevel.salesGoal" }
+              },
+              {
+                "all": [
+                  {
+                    "label": "Produção Anual (12 meses) ≥ Meta",
+                    "metric": "production",
+                    "windowMonths": 12,
+                    "op": ">=",
+                    "value": { "ref": "targetLevel.salesGoal" }
+                  },
+                  {
+                    "label": "Retenção 2 meses (12 meses) ≥ 84% da Meta",
+                    "metric": "commercializedContracts",
+                    "windowMonths": 12,
+                    "eligibility": { "minAgeMonths": 2 },
+                    "op": ">=",
+                    "value": { "ref": "targetLevel.salesGoal", "multiplier": 0.84 }
+                  }
+                ]
+              }
+            ]
           },
           {
             "label": "Retenção Estrita (15 meses)",

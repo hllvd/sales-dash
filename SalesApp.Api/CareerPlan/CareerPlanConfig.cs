@@ -38,7 +38,8 @@ namespace SalesApp.CareerPlan
 
     public record RuleValue(
         decimal? ConstantValue = null,
-        string? Reference = null
+        string? Reference = null,
+        decimal? Multiplier = null
     );
 
     public record RuleNode(

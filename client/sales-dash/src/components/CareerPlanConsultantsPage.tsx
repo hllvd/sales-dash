@@ -130,7 +130,7 @@ export const CareerPlanConsultantsPage: React.FC = () => {
 
     if (filterProductionMet) {
       result = result.filter(
-        c => c.productionProgressPct != null && c.productionProgressPct >= 1.0
+        c => c.productionMet ?? (c.productionProgressPct != null && c.productionProgressPct >= 1.0)
       )
     }
 
@@ -328,13 +328,22 @@ export const CareerPlanConsultantsPage: React.FC = () => {
                             <Text size="sm" fw={600}>
                               {fmtCurrency(c.activeProduction12m)}
                             </Text>
-                            <Badge color={pctVal >= 100 ? 'teal' : 'indigo'} variant="outline" size="sm">
-                              {pctVal}%
-                            </Badge>
+                            <Group gap={4}>
+                              {c.qualifiedViaRetentionRule && (
+                                <Tooltip label="Meta atingida pela modalidade alternativa (100% produção bruta + ≥ 84% em dia)">
+                                  <Badge color="cyan" variant="light" size="xs">
+                                    84% Ret.
+                                  </Badge>
+                                </Tooltip>
+                              )}
+                              <Badge color={pctVal >= 100 || c.productionMet ? 'teal' : 'indigo'} variant="outline" size="sm">
+                                {pctVal}%
+                              </Badge>
+                            </Group>
                           </Group>
                           <Progress
                             value={pctVal}
-                            color={pctVal >= 100 ? 'teal' : 'indigo'}
+                            color={pctVal >= 100 || c.productionMet ? 'teal' : 'indigo'}
                             size="sm"
                             radius="xl"
                           />

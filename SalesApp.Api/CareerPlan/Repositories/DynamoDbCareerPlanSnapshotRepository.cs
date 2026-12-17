@@ -258,7 +258,10 @@ namespace SalesApp.CareerPlan.Repositories
                 ["CurrentLevelName"] = new AttributeValue { S = dto.CurrentLevelName ?? string.Empty },
                 ["TargetLevelName"] = new AttributeValue { S = dto.TargetLevelName ?? string.Empty },
                 ["ActiveProduction12m"] = new AttributeValue { N = dto.ActiveProduction12m.ToString(CultureInfo.InvariantCulture) },
+                ["Production12m"] = new AttributeValue { N = dto.Production12m.ToString(CultureInfo.InvariantCulture) },
                 ["ProductionProgressPct"] = new AttributeValue { N = dto.ProductionProgressPct.ToString(CultureInfo.InvariantCulture) },
+                ["ProductionMet"] = new AttributeValue { BOOL = dto.ProductionMet },
+                ["QualifiedViaRetentionRule"] = new AttributeValue { BOOL = dto.QualifiedViaRetentionRule },
                 ["StrictRetention15m"] = new AttributeValue { N = dto.StrictRetention15m.ToString(CultureInfo.InvariantCulture) },
                 ["CalculatedAt"] = new AttributeValue { S = dto.CalculatedAt.ToString("o") },
                 ["TTL"] = new AttributeValue { N = ttlSeconds.ToString() }
@@ -281,8 +284,11 @@ namespace SalesApp.CareerPlan.Repositories
         {
             Guid.TryParse(item.TryGetValue("UserId", out var uid) ? uid.S : null, out var parsedUserId);
             decimal.TryParse(item.TryGetValue("ActiveProduction12m", out var ap) ? ap.N : null, NumberStyles.Any, CultureInfo.InvariantCulture, out var parsedAp);
+            decimal.TryParse(item.TryGetValue("Production12m", out var p12) ? p12.N : null, NumberStyles.Any, CultureInfo.InvariantCulture, out var parsedP12);
             decimal.TryParse(item.TryGetValue("ProductionProgressPct", out var pp) ? pp.N : null, NumberStyles.Any, CultureInfo.InvariantCulture, out var parsedPp);
             decimal.TryParse(item.TryGetValue("StrictRetention15m", out var sr) ? sr.N : null, NumberStyles.Any, CultureInfo.InvariantCulture, out var parsedSr);
+            bool productionMet = item.TryGetValue("ProductionMet", out var pm) && pm.IsBOOLSet ? pm.BOOL : parsedPp >= 1m;
+            bool qualifiedViaRet = item.TryGetValue("QualifiedViaRetentionRule", out var qvr) && qvr.IsBOOLSet && qvr.BOOL;
 
             decimal? salesGoal = null;
             if (item.TryGetValue("SalesGoal", out var sg) && decimal.TryParse(sg.N, NumberStyles.Any, CultureInfo.InvariantCulture, out var parsedSg))
@@ -312,7 +318,10 @@ namespace SalesApp.CareerPlan.Repositories
                 SalesGoal = salesGoal,
                 RetentionTarget = retentionTarget,
                 ActiveProduction12m = parsedAp,
+                Production12m = parsedP12,
                 ProductionProgressPct = parsedPp,
+                ProductionMet = productionMet,
+                QualifiedViaRetentionRule = qualifiedViaRet,
                 StrictRetention15m = parsedSr,
                 CalculatedAt = calculatedAt
             };

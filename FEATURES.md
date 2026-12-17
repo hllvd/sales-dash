@@ -4419,3 +4419,35 @@ Permitir o controle dinâmico de funcionalidades em produção via interface adm
 - **Testes**:
   - `SalesApp.Tests/FeatureFlagsControllerTests.cs` — Testes unitários do controller (leitura sem seed, CRUD, chave duplicada, `Forbid` para não-SuperAdmin).
   - `client/sales-dash/src/contexts/FeatureFlagsContext.test.tsx` e `client/sales-dash/src/components/ContractsPage.test.tsx` — Testes unitários do contexto e ocultação dos botões em Contratos.
+
+---
+
+## [2026-12-17] — Modalidade Alternativa de Qualificação do PIN por Retenção (84% em 2 parcelas)
+
+### Visão Geral
+Para os níveis `Alef`, `Beth` e `Guimel` do Plano de Carreira, foi adicionada a regra alternativa de qualificação do PIN baseada na planilha de performance (`per-leandro-joana.xlsx`), permitindo que o consultor atinja a meta de produção mesmo sem bater 100% em contratos comercializados (≥ 2 parcelas pagas).
+
+### Regras de Qualificação (`career-plan.json`)
+A avaliação de produção passa a aceitar **uma** das duas modalidades (`any` / OU), combinada com a retenção estrita de 15 meses:
+1. **Modalidade Principal (atual):**
+   - `commercializedContracts` (12 meses, `minAgeMonths: 2`) $\ge$ **100% da meta** (`targetLevel.salesGoal`).
+2. **Modalidade Alternativa (84% por Retenção):**
+   - **Produção Anual Bruta** (`production`, 12 meses) $\ge$ **100% da meta** (`targetLevel.salesGoal`); **E**
+   - **Retenção 2 meses** (`commercializedContracts`, 12 meses, `minAgeMonths: 2`) $\ge$ **84% da meta** (`targetLevel.salesGoal` com `multiplier: 0.84`).
+3. **Retenção Obrigatória:**
+   - `strictRetention` (15 meses) $\ge$ `targetLevel.retention` (ex.: `79%`).
+
+### Arquitetura & Arquivos Modificados / Criados
+- **Motor de Regras (`SalesApp.Api/CareerPlan/`)**:
+  - `CareerPlanConfig.cs`, `CareerPlanConfigParser.cs`, `CareerPlanConfigValidator.cs` — Suporte e validação de `"multiplier"` positivo em referências `value.ref`.
+  - `CareerRuleEvaluator.cs` — Aplicação do `Multiplier` em `ResolveTargetValue` e propagação de `IsAlternative` nos ramos secundários de nós `Any`.
+  - `career-plan.json` — Inclusão do grupo `any` (principal OU alternativa 84%) para `Alef`, `Beth` e `Guimel`.
+- **DTOs, Serviço & Snapshot (`SalesApp.Api/`)**:
+  - `DTOs/CareerPlanDTOs.cs`, `Services/CareerPlanService.cs`, `CareerPlan/Repositories/DynamoDbCareerPlanSnapshotRepository.cs` — Exposição de `AllPassed`, `IsAlternative`, `Production12m`, `ProductionMet` e `QualifiedViaRetentionRule`.
+- **Frontend (`client/sales-dash/src/`)**:
+  - `services/careerPlanService.ts` — Tipagem atualizada para os novos campos.
+  - `components/CareerPlanEvaluationView.tsx` — Badge consolidado `Qualificado` / `Em progresso` no cabeçalho de requisitos e badge `OU (Alt. 84%)` nos requisitos alternativos.
+  - `components/CareerPlanConsultantsPage.tsx` — Filtro *"Meta de produção atingida (≥ 100%)"* considerando `productionMet` e badge `84% Ret.` para consultores qualificados pela modalidade alternativa.
+- **Testes**:
+  - `SalesApp.Tests/CareerPlan/CareerPlanConfigParserTests.cs` e `CareerRuleEvaluatorTests.cs` — Testes unitários do `multiplier` e limites da regra alternativa.
+  - `client/e2e-test/e2e/career_plan_alternative_retention_rule.spec.ts` (registrado em `tear-3b-admin` no `playwright.config.ts`) — Validação E2E da qualificação pelos 84%, falhas abaixo de 84% ou abaixo de 100% bruto, e exibição/filtro na tela de Performance do Consultor.

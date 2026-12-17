@@ -293,7 +293,20 @@ namespace SalesApp.CareerPlan
                     }
                     else
                     {
-                        value = new RuleValue(Reference: refStr);
+                        decimal? multiplier = null;
+                        if (valProp.TryGetProperty("multiplier", out var multProp))
+                        {
+                            if (multProp.ValueKind == JsonValueKind.Number && multProp.TryGetDecimal(out var multVal) && multVal > 0m)
+                            {
+                                multiplier = multVal;
+                            }
+                            else
+                            {
+                                errors.Add($"{path}.value.multiplier must be a positive number.");
+                            }
+                        }
+
+                        value = new RuleValue(Reference: refStr, Multiplier: multiplier);
                     }
                 }
                 else

@@ -184,11 +184,13 @@ namespace SalesApp.Services
             // 8. Evaluate rules if target level has rules configured
             var requirements = new List<CareerPlanRequirementDto>();
             bool hasRulesConfigured = false;
+            bool allPassed = false;
 
             if (targetLevel != null && config.Levels.TryGetValue(targetLevel.Name, out var levelRule))
             {
                 hasRulesConfigured = true;
                 var evalResult = CareerRuleEvaluator.Evaluate(levelRule.Requirements, metricInputs, targetLevel);
+                allPassed = evalResult.AllPassed;
 
                 requirements = evalResult.Requirements.Select(r => new CareerPlanRequirementDto
                 {
@@ -201,7 +203,8 @@ namespace SalesApp.Services
                     FormattedTarget = r.FormattedTarget,
                     Op = r.Op,
                     Passed = r.Passed,
-                    Progress = r.Progress
+                    Progress = r.Progress,
+                    IsAlternative = r.IsAlternative
                 }).ToList();
             }
 
@@ -217,6 +220,7 @@ namespace SalesApp.Services
                 TargetLevel = targetLevel != null ? MapLevelSummary(targetLevel) : null,
                 HasTargetLevel = targetLevel != null,
                 HasRulesConfigured = hasRulesConfigured,
+                AllPassed = allPassed,
                 Requirements = requirements,
                 RawMetrics = rawMetricsDto
             };
@@ -405,12 +409,18 @@ namespace SalesApp.Services
                     var eval = await EvaluateUserCareerPlanAsync(user.Id, calculatedAt);
 
                     decimal commProd = eval.RawMetrics.CommercializedContracts12mMinAge2;
+                    decimal prod12m = eval.RawMetrics.Production12m;
                     decimal? salesGoal = eval.TargetLevel?.SalesGoal;
                     decimal progressPct = 0m;
                     if (salesGoal.HasValue && salesGoal.Value > 0)
                     {
                         progressPct = Math.Min(1m, Math.Max(0m, commProd / salesGoal.Value));
                     }
+
+                    bool mainProdMet = salesGoal.HasValue && salesGoal.Value > 0 && commProd >= salesGoal.Value;
+                    bool altProdMet = salesGoal.HasValue && salesGoal.Value > 0
+                        && prod12m >= salesGoal.Value
+                        && commProd >= salesGoal.Value * 0.84m;
 
                     snapshots.Add(new CareerPlanConsultantSnapshotDto
                     {
@@ -422,7 +432,10 @@ namespace SalesApp.Services
                         SalesGoal = salesGoal,
                         RetentionTarget = eval.TargetLevel?.Retention,
                         ActiveProduction12m = commProd,
+                        Production12m = prod12m,
                         ProductionProgressPct = progressPct,
+                        ProductionMet = mainProdMet || altProdMet,
+                        QualifiedViaRetentionRule = !mainProdMet && altProdMet,
                         StrictRetention15m = eval.RawMetrics.StrictRetention15m,
                         CalculatedAt = calculatedAt
                     });

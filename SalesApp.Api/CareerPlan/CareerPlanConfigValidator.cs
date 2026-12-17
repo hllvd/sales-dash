@@ -99,6 +99,10 @@ namespace SalesApp.CareerPlan
                     {
                         errors.Add($"{path} condition must specify either a ConstantValue or Reference.");
                     }
+                    else if (node.Value.Multiplier.HasValue && node.Value.Multiplier.Value <= 0m)
+                    {
+                        errors.Add($"{path} condition multiplier must be greater than zero.");
+                    }
                     break;
             }
         }

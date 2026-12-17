@@ -16,7 +16,8 @@ namespace SalesApp.CareerPlan
         string FormattedTarget,
         string Op,
         bool Passed,
-        decimal Progress
+        decimal Progress,
+        bool IsAlternative = false
     );
 
     public record RuleEvaluationNode(
@@ -51,11 +52,12 @@ namespace SalesApp.CareerPlan
             RuleNode node,
             CareerMetricInputs inputs,
             ClassificationLevel? targetLevel,
-            List<RequirementEvaluationResult> flatRequirements)
+            List<RequirementEvaluationResult> flatRequirements,
+            bool isAlternative = false)
         {
             if (node.Type == RuleNodeType.Condition)
             {
-                var req = EvaluateCondition(node, inputs, targetLevel);
+                var req = EvaluateCondition(node, inputs, targetLevel, isAlternative);
                 flatRequirements.Add(req);
                 return new RuleEvaluationNode(
                     Type: RuleNodeType.Condition,
@@ -68,9 +70,10 @@ namespace SalesApp.CareerPlan
             var children = new List<RuleEvaluationNode>();
             if (node.Children != null)
             {
-                foreach (var child in node.Children)
+                for (int i = 0; i < node.Children.Count; i++)
                 {
-                    children.Add(EvaluateNode(child, inputs, targetLevel, flatRequirements));
+                    bool childIsAlt = isAlternative || (node.Type == RuleNodeType.Any && i > 0);
+                    children.Add(EvaluateNode(node.Children[i], inputs, targetLevel, flatRequirements, childIsAlt));
                 }
             }
 
@@ -104,7 +107,8 @@ namespace SalesApp.CareerPlan
         private static RequirementEvaluationResult EvaluateCondition(
             RuleNode node,
             CareerMetricInputs inputs,
-            ClassificationLevel? targetLevel)
+            ClassificationLevel? targetLevel,
+            bool isAlternative = false)
         {
             var metricKind = node.Metric!.Value;
             var current = CareerMetricsCalculator.ComputeMetric(metricKind, node.WindowMonths, node.Eligibility, inputs);
@@ -166,7 +170,8 @@ namespace SalesApp.CareerPlan
                 FormattedTarget: formattedTarget,
                 Op: opStr,
                 Passed: passed,
-                Progress: progress
+                Progress: progress,
+                IsAlternative: isAlternative
             );
         }
 
@@ -183,16 +188,21 @@ namespace SalesApp.CareerPlan
             {
                 if (targetLevel == null) return null;
 
-                switch (ruleVal.Reference)
+                decimal? baseValue = ruleVal.Reference switch
                 {
-                    case "targetLevel.salesGoal":
-                        return targetLevel.SalesGoal;
+                    "targetLevel.salesGoal" => targetLevel.SalesGoal,
+                    "targetLevel.retention" => targetLevel.Retention.HasValue
+                        ? (decimal)targetLevel.Retention.Value / 100m
+                        : null,
+                    _ => null
+                };
 
-                    case "targetLevel.retention":
-                        return targetLevel.Retention.HasValue
-                            ? (decimal)targetLevel.Retention.Value / 100m
-                            : null;
+                if (baseValue.HasValue && ruleVal.Multiplier.HasValue)
+                {
+                    return baseValue.Value * ruleVal.Multiplier.Value;
                 }
+
+                return baseValue;
             }
 
             return null;
